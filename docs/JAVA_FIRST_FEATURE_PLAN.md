@@ -2,7 +2,7 @@
 
 > **Clean-room rule:** This plan uses only the feature scope and product decisions recorded here. Do not open, read, copy, or paraphrase source code, strings, icons, or screen layouts from the Streak repository. Build original Java behavior and UI around these requirements.
 
-**Status:** Planning draft for approval. No application code has been changed.
+**Status:** Approved implementation plan. Batch 1 (features 1-2) is in progress.
 **Workspace:** Java-backend copy, branch `java-backend`. Do not push this plan or any related work to a remote.
 **UI boundary:** Keep the current Flutter UI. Implement domain logic, persistence, calculations, and Android integrations in Java 17, exposed through the existing channels.
 
