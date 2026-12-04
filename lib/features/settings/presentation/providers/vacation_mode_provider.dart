@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../data/repositories/preferences_vacation_mode_repository.dart';
+import '../../data/repositories/channel_vacation_mode_repository.dart';
 import '../../domain/repositories/vacation_mode_repository.dart';
 
 /// Test repository implementation for automated test environments.
@@ -38,7 +38,7 @@ final vacationModeRepositoryProvider = Provider<VacationModeRepository>((ref) {
   if (_isTestEnvironment()) {
     return _TestVacationModeRepository();
   }
-  return PreferencesVacationModeRepository();
+  return ChannelVacationModeRepository();
 });
 
 /// StateNotifier managing global Vacation Mode state and persistence.

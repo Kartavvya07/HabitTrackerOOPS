@@ -1,3 +1,5 @@
+import '../../../../core/bridge/backend_channel.dart';
+import '../../data/repositories/channel_habit_repository.dart';
 import '../entities/habit_log.dart';
 import '../entities/habit_type.dart';
 import '../repositories/habit_repository.dart';
@@ -25,6 +27,25 @@ class LogHabitProgressUseCase {
     bool? isFrozen,
     String? logId,
   }) async {
+    if (_repository is ChannelHabitRepository) {
+      final map = await BackendChannel.instance.invoke<Map<Object?, Object?>>(
+        'logProgress',
+        {
+          'habitId': habitId,
+          if (targetDate != null)
+            'targetDateMillis': targetDate.millisecondsSinceEpoch,
+          if (value != null) 'value': value,
+          if (valueDelta != null) 'valueDelta': valueDelta,
+          if (status != null) 'status': status.name,
+          if (isFrozen != null) 'isFrozen': isFrozen,
+          if (logId != null) 'logId': logId,
+        },
+      );
+      if (map != null) {
+        return BackendChannel.logFromMap(map);
+      }
+    }
+
     final habit = await _repository.getHabit(habitId);
     if (habit == null) {
       throw ArgumentError('Habit with id "$habitId" not found');

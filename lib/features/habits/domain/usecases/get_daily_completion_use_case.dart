@@ -1,3 +1,5 @@
+import '../../../../core/bridge/backend_channel.dart';
+import '../../data/repositories/channel_habit_repository.dart';
 import '../entities/daily_completion_stats.dart';
 import '../entities/habit_log.dart';
 import '../repositories/habit_repository.dart';
@@ -10,6 +12,19 @@ class GetDailyCompletionUseCase {
 
   /// Calculates overall habit completion stats for a specific [targetDate].
   Future<DailyCompletionStats> execute({DateTime? targetDate}) async {
+    if (_repository is ChannelHabitRepository) {
+      final map = await BackendChannel.instance.invoke<Map<Object?, Object?>>(
+        'getDailyCompletion',
+        {
+          if (targetDate != null)
+            'targetDateMillis': targetDate.millisecondsSinceEpoch,
+        },
+      );
+      if (map != null) {
+        return BackendChannel.dailyCompletionFromMap(map);
+      }
+    }
+
     final date = targetDate ?? DateTime.now();
     final normalizedDate = DateTime(date.year, date.month, date.day);
 

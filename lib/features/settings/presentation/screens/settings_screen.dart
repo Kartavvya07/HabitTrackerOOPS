@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/notifications/notification_provider.dart';
-import '../../../../core/update/widgets/settings_update_section.dart';
 import '../providers/vacation_mode_provider.dart';
 import '../widgets/battery_optimization_dialog.dart';
 
@@ -117,8 +116,6 @@ class SettingsScreen extends ConsumerWidget {
                       ],
                     ),
                   ),
-                  const SizedBox(height: 16),
-                  const SettingsUpdateSection(),
                   const SizedBox(height: 16),
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),

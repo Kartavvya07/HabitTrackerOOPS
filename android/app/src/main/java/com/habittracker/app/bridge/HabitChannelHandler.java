@@ -1,0 +1,285 @@
+package com.habittracker.app.bridge;
+
+import android.os.Handler;
+import android.os.Looper;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+
+import com.habittracker.app.data.db.AppDatabase;
+import com.habittracker.app.data.db.HabitEntity;
+import com.habittracker.app.data.db.HabitLogEntity;
+import com.habittracker.app.data.db.HabitRepository;
+import com.habittracker.app.data.db.SettingsRepository;
+import com.habittracker.app.domain.DailyCompletionCalculator;
+import com.habittracker.app.domain.DailyCompletionStats;
+import com.habittracker.app.domain.HabitProgressEvaluator;
+import com.habittracker.app.domain.StreakCalculator;
+import com.habittracker.app.domain.StreakInfo;
+
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ExecutorService;
+
+import io.flutter.plugin.common.EventChannel;
+import io.flutter.plugin.common.MethodCall;
+import io.flutter.plugin.common.MethodChannel;
+
+/**
+ * Handles all MethodChannel calls on "com.habittracker.app/backend"
+ * and emits table-change events on "com.habittracker.app/events/changes".
+ */
+public class HabitChannelHandler implements
+        MethodChannel.MethodCallHandler,
+        EventChannel.StreamHandler,
+        HabitRepository.TableChangeListener {
+
+    public static final String METHOD_CHANNEL = "com.habittracker.app/backend";
+    public static final String CHANGES_EVENT_CHANNEL = "com.habittracker.app/events/changes";
+
+    private final HabitRepository habitRepository;
+    private final SettingsRepository settingsRepository;
+    private final StreakCalculator streakCalculator;
+    private final DailyCompletionCalculator dailyCompletionCalculator;
+    private final HabitProgressEvaluator progressEvaluator;
+    private final ExecutorService executor;
+    private final Handler mainHandler = new Handler(Looper.getMainLooper());
+
+    @Nullable
+    private volatile EventChannel.EventSink eventSink;
+
+    public HabitChannelHandler(
+            @NonNull HabitRepository habitRepository,
+            @NonNull SettingsRepository settingsRepository) {
+        this(
+                habitRepository,
+                settingsRepository,
+                new StreakCalculator(),
+                new DailyCompletionCalculator(),
+                new HabitProgressEvaluator(),
+                AppDatabase.databaseWriteExecutor
+        );
+    }
+
+    public HabitChannelHandler(
+            @NonNull HabitRepository habitRepository,
+            @NonNull SettingsRepository settingsRepository,
+            @NonNull StreakCalculator streakCalculator,
+            @NonNull DailyCompletionCalculator dailyCompletionCalculator,
+            @NonNull HabitProgressEvaluator progressEvaluator,
+            @NonNull ExecutorService executor) {
+        this.habitRepository = habitRepository;
+        this.settingsRepository = settingsRepository;
+        this.streakCalculator = streakCalculator;
+        this.dailyCompletionCalculator = dailyCompletionCalculator;
+        this.progressEvaluator = progressEvaluator;
+        this.executor = executor;
+        this.habitRepository.setChangeListener(this);
+        this.settingsRepository.setChangeListener(this);
+    }
+
+    @Override
+    public void onListen(Object arguments, EventChannel.EventSink events) {
+        this.eventSink = events;
+    }
+
+    @Override
+    public void onCancel(Object arguments) {
+        this.eventSink = null;
+    }
+
+    @Override
+    public void onTableChanged(@NonNull String tableName) {
+        EventChannel.EventSink sink = this.eventSink;
+        if (sink == null) return;
+        Map<String, Object> payload = new HashMap<>();
+        payload.put("table", tableName);
+        mainHandler.post(() -> {
+            EventChannel.EventSink current = this.eventSink;
+            if (current != null) {
+                current.success(payload);
+            }
+        });
+    }
+
+    @Override
+    public void onMethodCall(@NonNull MethodCall call, @NonNull MethodChannel.Result result) {
+        executor.execute(() -> {
+            try {
+                Object response = dispatch(call);
+                mainHandler.post(() -> result.success(response));
+            } catch (IllegalArgumentException e) {
+                mainHandler.post(() -> result.error("INVALID_ARGUMENT", e.getMessage(), null));
+            } catch (Exception e) {
+                mainHandler.post(() -> result.error("BACKEND_ERROR", e.getMessage(), null));
+            }
+        });
+    }
+
+    @SuppressWarnings("unchecked")
+    @Nullable
+    private Object dispatch(@NonNull MethodCall call) {
+        switch (call.method) {
+            case "createHabit": {
+                Map<String, Object> map = call.argument("habit");
+                if (map == null) throw new IllegalArgumentException("Missing habit");
+                habitRepository.createHabit(ModelMapper.mapToHabit(map));
+                return null;
+            }
+            case "updateHabit": {
+                Map<String, Object> map = call.argument("habit");
+                if (map == null) throw new IllegalArgumentException("Missing habit");
+                habitRepository.updateHabit(ModelMapper.mapToHabit(map));
+                return null;
+            }
+            case "archiveHabit": {
+                String id = call.argument("id");
+                if (id == null) throw new IllegalArgumentException("Missing id");
+                habitRepository.archiveHabit(id, System.currentTimeMillis());
+                return null;
+            }
+            case "restoreHabit": {
+                String id = call.argument("id");
+                if (id == null) throw new IllegalArgumentException("Missing id");
+                habitRepository.restoreHabit(id, System.currentTimeMillis());
+                return null;
+            }
+            case "deleteHabit": {
+                String id = call.argument("id");
+                if (id == null) throw new IllegalArgumentException("Missing id");
+                habitRepository.deleteHabit(id);
+                return null;
+            }
+            case "getHabit": {
+                String id = call.argument("id");
+                if (id == null) throw new IllegalArgumentException("Missing id");
+                HabitEntity entity = habitRepository.getHabit(id);
+                return entity != null ? ModelMapper.habitToMap(entity) : null;
+            }
+            case "getHabits":
+                return ModelMapper.habitsToMaps(habitRepository.getAllHabits());
+            case "getActiveHabits":
+                return ModelMapper.habitsToMaps(habitRepository.getActiveHabits());
+            case "getArchivedHabits":
+                return ModelMapper.habitsToMaps(habitRepository.getArchivedHabits());
+            case "saveHabitLog": {
+                Map<String, Object> map = call.argument("log");
+                if (map == null) throw new IllegalArgumentException("Missing log");
+                habitRepository.saveHabitLog(ModelMapper.mapToLog(map));
+                return null;
+            }
+            case "saveHabitLogs": {
+                List<Map<String, Object>> maps = call.argument("logs");
+                if (maps == null) return null;
+                List<HabitLogEntity> entities = new ArrayList<>(maps.size());
+                for (Map<String, Object> m : maps) {
+                    entities.add(ModelMapper.mapToLog(m));
+                }
+                habitRepository.saveHabitLogs(entities);
+                return null;
+            }
+            case "logProgress": {
+                String habitId = call.argument("habitId");
+                if (habitId == null) throw new IllegalArgumentException("Missing habitId");
+                Long targetDateMillis = getLongArg(call, "targetDateMillis");
+                Integer value = call.argument("value");
+                Integer valueDelta = call.argument("valueDelta");
+                String status = call.argument("status");
+                Boolean isFrozen = call.argument("isFrozen");
+                String logId = call.argument("logId");
+                HabitLogEntity saved = progressEvaluator.logProgress(
+                        habitRepository, habitId, targetDateMillis,
+                        value, valueDelta, status, isFrozen, logId
+                );
+                return ModelMapper.logToMap(saved);
+            }
+            case "getHabitLog": {
+                String id = call.argument("id");
+                if (id == null) throw new IllegalArgumentException("Missing id");
+                HabitLogEntity log = habitRepository.getHabitLog(id);
+                return log != null ? ModelMapper.logToMap(log) : null;
+            }
+            case "getLogsForHabit": {
+                String habitId = call.argument("habitId");
+                if (habitId == null) throw new IllegalArgumentException("Missing habitId");
+                return ModelMapper.logsToMaps(habitRepository.getLogsForHabit(habitId));
+            }
+            case "getLogsForDate": {
+                Long dateMillis = getLongArg(call, "dateMillis");
+                if (dateMillis == null) throw new IllegalArgumentException("Missing dateMillis");
+                ZoneId zone = ZoneId.systemDefault();
+                LocalDate date = Instant.ofEpochMilli(dateMillis).atZone(zone).toLocalDate();
+                long start = date.atStartOfDay(zone).toInstant().toEpochMilli();
+                long end = date.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli() - 1;
+                return ModelMapper.logsToMaps(habitRepository.getLogsForDateRange(start, end, null));
+            }
+            case "getLogsForDateRange": {
+                Long startMillis = getLongArg(call, "startMillis");
+                Long endMillis = getLongArg(call, "endMillis");
+                if (startMillis == null || endMillis == null) {
+                    throw new IllegalArgumentException("Missing startMillis or endMillis");
+                }
+                List<String> habitIds = call.argument("habitIds");
+                return ModelMapper.logsToMaps(
+                        habitRepository.getLogsForDateRange(startMillis, endMillis, habitIds));
+            }
+            case "getLogsForHabits": {
+                List<String> habitIds = call.argument("habitIds");
+                if (habitIds == null || habitIds.isEmpty()) return Collections.emptyList();
+                return ModelMapper.logsToMaps(habitRepository.getLogsForHabits(habitIds));
+            }
+            case "getLogsForHabitAndDateRange": {
+                String habitId = call.argument("habitId");
+                Long startMillis = getLongArg(call, "startMillis");
+                Long endMillis = getLongArg(call, "endMillis");
+                if (habitId == null || startMillis == null || endMillis == null) {
+                    throw new IllegalArgumentException("Missing habitId/startMillis/endMillis");
+                }
+                return ModelMapper.logsToMaps(
+                        habitRepository.getLogsForHabitAndDateRange(habitId, startMillis, endMillis));
+            }
+            case "deleteHabitLog": {
+                String id = call.argument("id");
+                if (id == null) throw new IllegalArgumentException("Missing id");
+                habitRepository.deleteHabitLog(id);
+                return null;
+            }
+            case "calculateStreak": {
+                String habitId = call.argument("habitId");
+                if (habitId == null) throw new IllegalArgumentException("Missing habitId");
+                Long refMillis = getLongArg(call, "referenceDateMillis");
+                Boolean isVacation = call.argument("isVacationModeActive");
+                boolean vacation = isVacation != null && isVacation;
+                StreakInfo info = streakCalculator.execute(habitRepository, habitId, refMillis, vacation);
+                return ModelMapper.streakInfoToMap(info);
+            }
+            case "getDailyCompletion": {
+                Long targetDateMillis = getLongArg(call, "targetDateMillis");
+                DailyCompletionStats stats = dailyCompletionCalculator.execute(
+                        habitRepository, targetDateMillis);
+                return ModelMapper.dailyCompletionToMap(stats);
+            }
+            case "isVacationModeEnabled":
+                return settingsRepository.isVacationModeEnabled();
+            case "setVacationMode": {
+                Boolean enabled = call.argument("enabled");
+                settingsRepository.setVacationModeEnabled(enabled != null && enabled);
+                return null;
+            }
+            default:
+                throw new IllegalArgumentException("Unsupported method: " + call.method);
+        }
+    }
+
+    @Nullable
+    private static Long getLongArg(@NonNull MethodCall call, @NonNull String key) {
+        Object val = call.argument(key);
+        return val instanceof Number ? ((Number) val).longValue() : null;
+    }
+}

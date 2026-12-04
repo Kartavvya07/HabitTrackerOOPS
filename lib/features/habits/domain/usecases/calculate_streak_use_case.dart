@@ -1,5 +1,7 @@
 import 'dart:math';
 
+import '../../../../core/bridge/backend_channel.dart';
+import '../../data/repositories/channel_habit_repository.dart';
 import '../entities/habit.dart';
 import '../entities/habit_frequency.dart';
 import '../entities/habit_log.dart';
@@ -12,12 +14,27 @@ class CalculateStreakUseCase {
 
   const CalculateStreakUseCase(this._repository);
 
-  /// Executes calculation by fetching habit and logs from [HabitRepository].
+  /// Executes calculation by delegating to native Java when backed by [ChannelHabitRepository].
   Future<StreakInfo> execute({
     required String habitId,
     DateTime? referenceDate,
     bool isVacationModeActive = false,
   }) async {
+    if (_repository is ChannelHabitRepository) {
+      final map = await BackendChannel.instance.invoke<Map<Object?, Object?>>(
+        'calculateStreak',
+        {
+          'habitId': habitId,
+          if (referenceDate != null)
+            'referenceDateMillis': referenceDate.millisecondsSinceEpoch,
+          'isVacationModeActive': isVacationModeActive,
+        },
+      );
+      return map != null
+          ? BackendChannel.streakInfoFromMap(map)
+          : const StreakInfo();
+    }
+
     final habit = await _repository.getHabit(habitId);
     if (habit == null) {
       return const StreakInfo();
