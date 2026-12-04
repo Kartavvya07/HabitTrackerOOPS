@@ -31,6 +31,7 @@ import org.robolectric.Shadows;
 import org.robolectric.annotation.Config;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.AbstractExecutorService;
@@ -155,5 +156,135 @@ public class HabitChannelHandlerTest {
         assertTrue(emittedTables.contains("habits"));
         assertTrue(emittedTables.contains("logs"));
         assertTrue(emittedTables.contains("settings"));
+    }
+
+    @Test
+    public void createsAndReadsScheduleThroughBridge() {
+        long today = java.time.LocalDate.now().toEpochDay();
+        Map<String, Object> schedule = new HashMap<>();
+        schedule.put("scheduleType", "selected_weekdays");
+        schedule.put("targetCount", 1);
+        schedule.put("intervalDays", 1);
+        schedule.put("weekdaysMask", 31);
+        schedule.put("effectiveFromEpochDay", today);
+        Map<String, Object> habit = new HashMap<>();
+        habit.put("id", "schedule-bridge");
+        habit.put("title", "Bridge schedule");
+        habit.put("createdAtMillis", System.currentTimeMillis());
+        habit.put("updatedAtMillis", System.currentTimeMillis());
+        habit.put("schedule", schedule);
+        Map<String, Object> args = new HashMap<>();
+        args.put("habit", habit);
+        final Object[] createResult = new Object[1];
+        handler.onMethodCall(new MethodCall("createHabit", args), channelResult(createResult));
+        Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();
+        assertEquals(null, createResult[0]);
+
+        Map<String, Object> query = new HashMap<>();
+        query.put("habitId", "schedule-bridge");
+        query.put("dateMillis", System.currentTimeMillis());
+        final Object[] scheduleResult = new Object[1];
+        handler.onMethodCall(new MethodCall("getHabitSchedule", query), channelResult(scheduleResult));
+        Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();
+        assertNotNull(scheduleResult[0]);
+        assertEquals("selected_weekdays", ((Map<?, ?>) scheduleResult[0]).get("scheduleType"));
+    }
+
+    @Test
+    public void scheduleEffectiveDateKeepsEarlierVersionAndStartsNewVersionOnSelectedDate() {
+        long today = java.time.LocalDate.now().toEpochDay();
+        HabitEntity habit = new HabitEntity(
+                "schedule-history", "Schedule history", "", "check", "blue", "daily", "boolean",
+                1, System.currentTimeMillis(), System.currentTimeMillis(), false, null, false);
+        habitRepository.createHabit(habit);
+        habitRepository.saveSchedule(new com.habittracker.app.data.db.HabitScheduleEntity(
+                "schedule-history-old", habit.id, "daily", 1, 1, 0, today - 10, null));
+
+        Map<String, Object> changedSchedule = new HashMap<>();
+        changedSchedule.put("id", "schedule-history-new");
+        changedSchedule.put("habitId", habit.id);
+        changedSchedule.put("scheduleType", "every_n_days");
+        changedSchedule.put("targetCount", 1);
+        changedSchedule.put("intervalDays", 3);
+        changedSchedule.put("weekdaysMask", 0);
+        changedSchedule.put("effectiveFromEpochDay", today - 3);
+        Map<String, Object> args = new HashMap<>();
+        args.put("schedule", changedSchedule);
+        final Object[] result = new Object[1];
+        handler.onMethodCall(new MethodCall("saveHabitSchedule", args), channelResult(result));
+        Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();
+
+        assertNotNull(result[0]);
+        assertEquals("daily", habitRepository.getScheduleForDate(habit.id, today - 4).scheduleType);
+        assertEquals("every_n_days", habitRepository.getScheduleForDate(habit.id, today - 3).scheduleType);
+    }
+
+    @Test
+    public void historicalProgressRejectsDateOutsideActiveScheduleWithoutMutation() {
+        java.time.LocalDate yesterday = java.time.LocalDate.now().minusDays(1);
+        HabitEntity habit = new HabitEntity(
+                "schedule-validation", "Schedule validation", "", "check", "blue", "daily", "boolean",
+                1, System.currentTimeMillis(), System.currentTimeMillis(), false, null, false);
+        habitRepository.createHabit(habit);
+        int allowedMask = 1 << (yesterday.getDayOfWeek().getValue() - 1);
+        habitRepository.saveSchedule(new com.habittracker.app.data.db.HabitScheduleEntity(
+                "schedule-validation-row", habit.id, "selected_weekdays", 1, 1,
+                allowedMask, yesterday.minusDays(7).toEpochDay(), null));
+        java.time.LocalDate unscheduled = yesterday.minusDays(1);
+        while ((allowedMask & (1 << (unscheduled.getDayOfWeek().getValue() - 1))) != 0) {
+            unscheduled = unscheduled.minusDays(1);
+        }
+
+        Map<String, Object> args = new HashMap<>();
+        args.put("habitId", habit.id);
+        args.put("targetDateMillis", unscheduled.atTime(12, 0)
+                .atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli());
+        args.put("currentValue", 1);
+        args.put("status", "completed");
+        final Object[] errorCode = new Object[1];
+        handler.onMethodCall(new MethodCall("updateProgressForDate", args), new MethodChannel.Result() {
+            @Override public void success(@Nullable Object value) { errorCode[0] = "SUCCESS"; }
+            @Override public void error(@NonNull String code, @Nullable String message,
+                                        @Nullable Object details) { errorCode[0] = code; }
+            @Override public void notImplemented() { errorCode[0] = "NOT_IMPLEMENTED"; }
+        });
+        Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();
+
+        assertEquals("INVALID_ARGUMENT", errorCode[0]);
+        assertEquals(null, habitRepository.getLogForHabitAndDate(habit.id, unscheduled.toEpochDay()));
+    }
+
+    @Test
+    public void pastDateProgressBridgeUsesEpochDayAndDoesNotCreateCompletionTimestamp() {
+        habitRepository.createHabit(new HabitEntity(
+                "past-bridge", "Past", "", "check", "blue", "daily", "boolean",
+                1, System.currentTimeMillis(), System.currentTimeMillis(), false, null, false));
+        java.time.LocalDate yesterday = java.time.LocalDate.now().minusDays(1);
+        long millis = yesterday.atStartOfDay(java.time.ZoneId.systemDefault())
+                .toInstant().toEpochMilli();
+        Map<String, Object> args = new HashMap<>();
+        args.put("habitId", "past-bridge");
+        args.put("targetDateMillis", millis);
+        args.put("status", "completed");
+        args.put("currentValue", 1);
+        final Object[] result = new Object[1];
+        handler.onMethodCall(new MethodCall("updateProgressForDate", args), channelResult(result));
+        Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();
+
+        HabitLogEntity log = habitRepository.getLogForHabitAndDate(
+                "past-bridge", yesterday.toEpochDay());
+        assertNotNull(log);
+        assertEquals(yesterday.toEpochDay(), log.targetEpochDay);
+        assertEquals(null, log.completedAtMillis);
+        assertNotNull(result[0]);
+    }
+
+    private MethodChannel.Result channelResult(final Object[] capture) {
+        return new MethodChannel.Result() {
+            @Override public void success(@Nullable Object value) { capture[0] = value; }
+            @Override public void error(@NonNull String code, @Nullable String message,
+                                        @Nullable Object details) { capture[0] = code; }
+            @Override public void notImplemented() { capture[0] = "NOT_IMPLEMENTED"; }
+        };
     }
 }

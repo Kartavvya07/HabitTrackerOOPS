@@ -22,6 +22,11 @@ class Habit with _$Habit {
     @Default(false) bool isArchived,
     String? reminderTime,
     @Default(false) bool isReminderEnabled,
+    @Default('daily') String scheduleType,
+    @Default(1) int scheduleTargetCount,
+    @Default(1) int scheduleIntervalDays,
+    @Default(0) int scheduleWeekdaysMask,
+    int? scheduleEffectiveFromEpochDay,
   }) = _Habit;
 
   factory Habit.fromJson(Map<String, dynamic> json) => _$HabitFromJson(json);

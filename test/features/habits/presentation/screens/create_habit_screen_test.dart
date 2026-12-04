@@ -29,13 +29,17 @@ class FakeHabitRepository implements HabitRepository {
   @override
   Future<void> archiveHabit(String id) async {
     final index = savedHabits.indexWhere((h) => h.id == id);
-    if (index != -1) savedHabits[index] = savedHabits[index].copyWith(isArchived: true);
+    if (index != -1) {
+      savedHabits[index] = savedHabits[index].copyWith(isArchived: true);
+    }
   }
 
   @override
   Future<void> restoreHabit(String id) async {
     final index = savedHabits.indexWhere((h) => h.id == id);
-    if (index != -1) savedHabits[index] = savedHabits[index].copyWith(isArchived: false);
+    if (index != -1) {
+      savedHabits[index] = savedHabits[index].copyWith(isArchived: false);
+    }
   }
 
   @override
@@ -59,16 +63,20 @@ class FakeHabitRepository implements HabitRepository {
   Stream<List<Habit>> watchHabits() => Stream.value(savedHabits);
 
   @override
-  Future<List<Habit>> getActiveHabits() async => savedHabits.where((h) => !h.isArchived).toList();
+  Future<List<Habit>> getActiveHabits() async =>
+      savedHabits.where((h) => !h.isArchived).toList();
 
   @override
-  Stream<List<Habit>> watchActiveHabits() => Stream.value(savedHabits.where((h) => !h.isArchived).toList());
+  Stream<List<Habit>> watchActiveHabits() =>
+      Stream.value(savedHabits.where((h) => !h.isArchived).toList());
 
   @override
-  Future<List<Habit>> getArchivedHabits() async => savedHabits.where((h) => h.isArchived).toList();
+  Future<List<Habit>> getArchivedHabits() async =>
+      savedHabits.where((h) => h.isArchived).toList();
 
   @override
-  Stream<List<Habit>> watchArchivedHabits() => Stream.value(savedHabits.where((h) => h.isArchived).toList());
+  Stream<List<Habit>> watchArchivedHabits() =>
+      Stream.value(savedHabits.where((h) => h.isArchived).toList());
 
   @override
   Future<void> saveHabitLog(HabitLog log) async {}
@@ -131,7 +139,6 @@ class FakeHabitRepository implements HabitRepository {
       [];
 }
 
-
 void main() {
   late FakeHabitRepository fakeRepository;
 
@@ -143,15 +150,14 @@ void main() {
     return ProviderScope(
       overrides: [
         habitRepositoryProvider.overrideWithValue(fakeRepository),
-        vacationModeRepositoryProvider.overrideWithValue(FakeVacationModeRepository()),
+        vacationModeRepositoryProvider
+            .overrideWithValue(FakeVacationModeRepository()),
       ],
       child: MaterialApp.router(
         routerConfig: goRouter,
       ),
     );
   }
-
-
 
   group('CreateHabitScreen Widget Tests', () {
     testWidgets('renders all form components correctly', (tester) async {
@@ -169,7 +175,8 @@ void main() {
       expect(find.text('Create New Habit'), findsOneWidget);
       expect(find.text('Habit Title'), findsOneWidget);
       expect(find.text('Description (Optional)'), findsOneWidget);
-      expect(find.text('Frequency'), findsOneWidget);
+      expect(find.text('Schedule'), findsOneWidget);
+      expect(find.text('Every day'), findsOneWidget);
       expect(find.text('Habit Type'), findsOneWidget);
       expect(find.text('Color'), findsOneWidget);
       expect(find.text('Icon'), findsOneWidget);
@@ -177,7 +184,8 @@ void main() {
       expect(find.text('Cancel'), findsOneWidget);
     });
 
-    testWidgets('displays validation error when saving empty title', (tester) async {
+    testWidgets('displays validation error when saving empty title',
+        (tester) async {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
@@ -197,7 +205,8 @@ void main() {
       expect(fakeRepository.savedHabits, isEmpty);
     });
 
-    testWidgets('navigates from Dashboard to CreateHabitScreen via FAB', (tester) async {
+    testWidgets('navigates from Dashboard to CreateHabitScreen via FAB',
+        (tester) async {
       await tester.pumpWidget(createWidgetUnderTest());
       await tester.pumpAndSettle();
 
@@ -231,7 +240,8 @@ void main() {
 
       expect(fakeRepository.savedHabits.length, equals(1));
       expect(fakeRepository.savedHabits.first.title, equals('Morning Run'));
-      expect(fakeRepository.savedHabits.first.description, equals('5km run in park'));
+      expect(fakeRepository.savedHabits.first.description,
+          equals('5km run in park'));
     });
   });
 }

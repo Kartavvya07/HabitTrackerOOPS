@@ -6,12 +6,14 @@ import androidx.annotation.Nullable;
 import com.habittracker.app.data.db.HabitEntity;
 import com.habittracker.app.data.db.HabitLogEntity;
 import com.habittracker.app.data.db.HabitRepository;
+import com.habittracker.app.data.db.HabitScheduleEntity;
 
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.HashSet;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 
@@ -44,8 +46,17 @@ public class DailyCompletionCalculator {
         long endMillis = date.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli() - 1;
 
         List<HabitEntity> activeHabits = repository.getActiveHabits();
+        List<HabitEntity> scheduledHabits = new ArrayList<>();
+        long epochDay = date.toEpochDay();
+        for (HabitEntity habit : activeHabits) {
+            if (habit.startDateEpochDay > epochDay) continue;
+            HabitScheduleEntity schedule = repository.getScheduleForDate(habit.id, epochDay);
+            if (schedule == null || HabitScheduleEvaluator.isScheduled(schedule, epochDay)) {
+                scheduledHabits.add(habit);
+            }
+        }
         List<HabitLogEntity> logs = repository.getLogsForDateRange(startMillis, endMillis, null);
-        return calculate(activeHabits, logs, date);
+        return calculate(scheduledHabits, logs, date);
     }
 
     @NonNull

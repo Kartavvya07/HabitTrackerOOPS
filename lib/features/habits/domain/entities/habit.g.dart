@@ -24,6 +24,14 @@ _$HabitImpl _$$HabitImplFromJson(Map<String, dynamic> json) => _$HabitImpl(
       isArchived: json['isArchived'] as bool? ?? false,
       reminderTime: json['reminderTime'] as String?,
       isReminderEnabled: json['isReminderEnabled'] as bool? ?? false,
+      scheduleType: json['scheduleType'] as String? ?? 'daily',
+      scheduleTargetCount: (json['scheduleTargetCount'] as num?)?.toInt() ?? 1,
+      scheduleIntervalDays:
+          (json['scheduleIntervalDays'] as num?)?.toInt() ?? 1,
+      scheduleWeekdaysMask:
+          (json['scheduleWeekdaysMask'] as num?)?.toInt() ?? 0,
+      scheduleEffectiveFromEpochDay:
+          (json['scheduleEffectiveFromEpochDay'] as num?)?.toInt(),
     );
 
 Map<String, dynamic> _$$HabitImplToJson(_$HabitImpl instance) =>
@@ -41,6 +49,11 @@ Map<String, dynamic> _$$HabitImplToJson(_$HabitImpl instance) =>
       'isArchived': instance.isArchived,
       'reminderTime': instance.reminderTime,
       'isReminderEnabled': instance.isReminderEnabled,
+      'scheduleType': instance.scheduleType,
+      'scheduleTargetCount': instance.scheduleTargetCount,
+      'scheduleIntervalDays': instance.scheduleIntervalDays,
+      'scheduleWeekdaysMask': instance.scheduleWeekdaysMask,
+      'scheduleEffectiveFromEpochDay': instance.scheduleEffectiveFromEpochDay,
     };
 
 const _$HabitColorEnumMap = {

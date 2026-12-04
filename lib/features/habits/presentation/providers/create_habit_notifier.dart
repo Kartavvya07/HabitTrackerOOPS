@@ -35,6 +35,28 @@ class CreateHabitNotifier extends AutoDisposeNotifier<CreateHabitState> {
     state = state.copyWith(frequency: frequency);
   }
 
+  void updateSchedule({
+    required String type,
+    int? targetCount,
+    int? intervalDays,
+    int? weekdaysMask,
+    int? effectiveFromEpochDay,
+  }) {
+    state = state.copyWith(
+      scheduleType: type,
+      frequency: type == 'weekly_target'
+          ? HabitFrequency.weekly
+          : type == 'monthly_target'
+              ? HabitFrequency.monthly
+              : HabitFrequency.daily,
+      scheduleTargetCount: targetCount,
+      scheduleIntervalDays: intervalDays,
+      scheduleWeekdaysMask: weekdaysMask,
+      scheduleEffectiveFromEpochDay: effectiveFromEpochDay,
+      scheduleError: () => null,
+    );
+  }
+
   void updateHabitType(HabitType habitType) {
     final newTarget = habitType == HabitType.boolean ? 1 : state.targetCount;
     state = state.copyWith(
@@ -62,6 +84,7 @@ class CreateHabitNotifier extends AutoDisposeNotifier<CreateHabitState> {
   bool validate() {
     String? titleErr;
     String? targetCountErr;
+    String? scheduleErr;
 
     if (state.title.trim().isEmpty) {
       titleErr = 'Title cannot be empty';
@@ -70,13 +93,27 @@ class CreateHabitNotifier extends AutoDisposeNotifier<CreateHabitState> {
     if (state.targetCount <= 0) {
       targetCountErr = 'Target count must be greater than 0';
     }
+    if ((state.scheduleType == 'weekly_target' ||
+            state.scheduleType == 'monthly_target') &&
+        state.scheduleTargetCount <= 0) {
+      scheduleErr = 'Schedule target must be greater than 0';
+    }
+    if (state.scheduleType == 'every_n_days' &&
+        state.scheduleIntervalDays <= 0) {
+      scheduleErr = 'Interval must be greater than 0';
+    }
+    if (state.scheduleType == 'selected_weekdays' &&
+        state.scheduleWeekdaysMask == 0) {
+      scheduleErr = 'Select at least one weekday';
+    }
 
     state = state.copyWith(
       titleError: () => titleErr,
       targetCountError: () => targetCountErr,
+      scheduleError: () => scheduleErr,
     );
 
-    return titleErr == null && targetCountErr == null;
+    return titleErr == null && targetCountErr == null && scheduleErr == null;
   }
 
   Future<bool> saveHabit() async {
@@ -107,6 +144,11 @@ class CreateHabitNotifier extends AutoDisposeNotifier<CreateHabitState> {
         isArchived: false,
         isReminderEnabled: state.isReminderEnabled,
         reminderTime: state.reminderTime,
+        scheduleType: state.scheduleType,
+        scheduleTargetCount: state.scheduleTargetCount,
+        scheduleIntervalDays: state.scheduleIntervalDays,
+        scheduleWeekdaysMask: state.scheduleWeekdaysMask,
+        scheduleEffectiveFromEpochDay: state.scheduleEffectiveFromEpochDay,
       );
 
       final createHabitUseCase = ref.read(createHabitUseCaseProvider);
@@ -124,6 +166,7 @@ class CreateHabitNotifier extends AutoDisposeNotifier<CreateHabitState> {
   }
 }
 
-final createHabitProvider = NotifierProvider.autoDispose<CreateHabitNotifier, CreateHabitState>(
+final createHabitProvider =
+    NotifierProvider.autoDispose<CreateHabitNotifier, CreateHabitState>(
   CreateHabitNotifier.new,
 );

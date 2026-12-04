@@ -6,6 +6,9 @@ import androidx.room.ColumnInfo;
 import androidx.room.Entity;
 import androidx.room.PrimaryKey;
 
+import java.time.Instant;
+import java.time.ZoneId;
+
 @Entity(tableName = "habits")
 public class HabitEntity {
 
@@ -57,6 +60,9 @@ public class HabitEntity {
     @ColumnInfo(name = "is_reminder_enabled")
     public boolean isReminderEnabled;
 
+    @ColumnInfo(name = "start_date_epoch_day", defaultValue = "0")
+    public long startDateEpochDay;
+
     public HabitEntity(
             @NonNull String id,
             @NonNull String title,
@@ -84,5 +90,7 @@ public class HabitEntity {
         this.isArchived = isArchived;
         this.reminderTime = reminderTime;
         this.isReminderEnabled = isReminderEnabled;
+        this.startDateEpochDay = Instant.ofEpochMilli(createdAtMillis)
+                .atZone(ZoneId.systemDefault()).toLocalDate().toEpochDay();
     }
 }

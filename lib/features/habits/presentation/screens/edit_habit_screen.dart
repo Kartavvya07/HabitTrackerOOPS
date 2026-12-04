@@ -5,7 +5,6 @@ import '../../../../core/notifications/notification_provider.dart';
 
 import '../../domain/entities/habit.dart';
 import '../../domain/entities/habit_duration.dart';
-import '../../domain/entities/habit_frequency.dart';
 import '../../domain/entities/habit_type.dart';
 import '../extensions/habit_color_extension.dart';
 import '../providers/edit_habit_notifier.dart';
@@ -13,6 +12,7 @@ import '../widgets/color_selector.dart';
 import '../widgets/duration_picker.dart';
 import '../widgets/icon_selector.dart';
 import '../widgets/reminder_time_picker.dart';
+import '../widgets/schedule_picker.dart';
 
 class EditHabitScreen extends ConsumerStatefulWidget {
   final Habit habit;
@@ -32,8 +32,10 @@ class _EditHabitScreenState extends ConsumerState<EditHabitScreen> {
   void initState() {
     super.initState();
     _titleController = TextEditingController(text: widget.habit.title);
-    _descriptionController = TextEditingController(text: widget.habit.description);
-    _targetCountController = TextEditingController(text: widget.habit.targetCount.toString());
+    _descriptionController =
+        TextEditingController(text: widget.habit.description);
+    _targetCountController =
+        TextEditingController(text: widget.habit.targetCount.toString());
   }
 
   @override
@@ -68,7 +70,8 @@ class _EditHabitScreenState extends ConsumerState<EditHabitScreen> {
       }
     }
 
-    final success = await ref.read(editHabitProvider(widget.habit).notifier).saveHabit();
+    final success =
+        await ref.read(editHabitProvider(widget.habit).notifier).saveHabit();
     if (success && mounted) {
       if (state.isReminderEnabled && state.reminderTime != null) {
         final parts = state.reminderTime!.split(':');
@@ -94,11 +97,15 @@ class _EditHabitScreenState extends ConsumerState<EditHabitScreen> {
     final state = ref.read(editHabitProvider(widget.habit));
     final notifier = ref.read(editHabitProvider(widget.habit).notifier);
 
-    final success = state.isArchived ? await notifier.restoreHabit() : await notifier.archiveHabit();
+    final success = state.isArchived
+        ? await notifier.restoreHabit()
+        : await notifier.archiveHabit();
     if (success && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(state.isArchived ? 'Habit restored to active dashboard.' : 'Habit moved to archive.'),
+          content: Text(state.isArchived
+              ? 'Habit restored to active dashboard.'
+              : 'Habit moved to archive.'),
         ),
       );
       Navigator.of(context).maybePop();
@@ -112,7 +119,8 @@ class _EditHabitScreenState extends ConsumerState<EditHabitScreen> {
     final theme = Theme.of(context);
 
     ref.listen(editHabitProvider(widget.habit), (previous, next) {
-      if (next.errorMessage != null && next.errorMessage != previous?.errorMessage) {
+      if (next.errorMessage != null &&
+          next.errorMessage != previous?.errorMessage) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(next.errorMessage!),
@@ -128,7 +136,8 @@ class _EditHabitScreenState extends ConsumerState<EditHabitScreen> {
         centerTitle: true,
         actions: [
           IconButton(
-            icon: Icon(state.isArchived ? Icons.unarchive : Icons.archive_outlined),
+            icon: Icon(
+                state.isArchived ? Icons.unarchive : Icons.archive_outlined),
             tooltip: state.isArchived ? 'Restore Habit' : 'Archive Habit',
             onPressed: state.isSubmitting ? null : _onArchiveTogglePressed,
           ),
@@ -166,34 +175,35 @@ class _EditHabitScreenState extends ConsumerState<EditHabitScreen> {
                 textInputAction: TextInputAction.done,
               ),
               const SizedBox(height: 20),
-              Text(
-                'Frequency',
-                style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
-              ),
-              const SizedBox(height: 8),
-              SegmentedButton<HabitFrequency>(
-                segments: HabitFrequency.values.map((freq) {
-                  return ButtonSegment<HabitFrequency>(
-                    value: freq,
-                    label: Text(freq.name[0].toUpperCase() + freq.name.substring(1)),
-                  );
-                }).toList(),
-                selected: {state.frequency},
-                onSelectionChanged: (Set<HabitFrequency> selected) {
-                  notifier.updateFrequency(selected.first);
-                },
+              SchedulePicker(
+                type: state.scheduleType,
+                targetCount: state.scheduleTargetCount,
+                intervalDays: state.scheduleIntervalDays,
+                weekdaysMask: state.scheduleWeekdaysMask,
+                effectiveFromEpochDay:
+                    state.scheduleEffectiveFromEpochDay ?? _todayEpochDay(),
+                validationError: state.scheduleError,
+                onChanged: (draft) => notifier.updateSchedule(
+                  type: draft.type,
+                  targetCount: draft.targetCount,
+                  intervalDays: draft.intervalDays,
+                  weekdaysMask: draft.weekdaysMask,
+                  effectiveFromEpochDay: draft.effectiveFromEpochDay,
+                ),
               ),
               const SizedBox(height: 20),
               Text(
                 'Habit Type',
-                style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
+                style: theme.textTheme.titleSmall
+                    ?.copyWith(fontWeight: FontWeight.bold),
               ),
               const SizedBox(height: 8),
               SegmentedButton<HabitType>(
                 segments: HabitType.values.map((type) {
                   return ButtonSegment<HabitType>(
                     value: type,
-                    label: Text(type.name[0].toUpperCase() + type.name.substring(1)),
+                    label: Text(
+                        type.name[0].toUpperCase() + type.name.substring(1)),
                   );
                 }).toList(),
                 selected: {state.habitType},
@@ -225,7 +235,8 @@ class _EditHabitScreenState extends ConsumerState<EditHabitScreen> {
               if (state.habitType == HabitType.timer) ...[
                 Text(
                   'Target Duration',
-                  style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
+                  style: theme.textTheme.titleSmall
+                      ?.copyWith(fontWeight: FontWeight.bold),
                 ),
                 const SizedBox(height: 8),
                 DurationPicker(
@@ -305,3 +316,8 @@ class _EditHabitScreenState extends ConsumerState<EditHabitScreen> {
     );
   }
 }
+
+int _todayEpochDay() =>
+    DateTime.utc(DateTime.now().year, DateTime.now().month, DateTime.now().day)
+        .difference(DateTime.utc(1970, 1, 1))
+        .inDays;

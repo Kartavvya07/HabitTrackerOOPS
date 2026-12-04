@@ -7,6 +7,8 @@ import androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory;
 
 import android.content.Context;
 
+import java.io.IOException;
+
 /**
  * Deterministic rows for constructing a version 1 database in Room migration tests.
  * It creates the pre-migration v1 layout and seeds stable habits/logs for upgrade tests.
@@ -19,7 +21,7 @@ public final class RoomV1Fixture {
 
     private RoomV1Fixture() {}
 
-    public static void create(@NonNull Context context, @NonNull String databaseName) {
+    public static void create(@NonNull Context context, @NonNull String databaseName) throws IOException {
         SupportSQLiteOpenHelper.Configuration configuration =
                 SupportSQLiteOpenHelper.Configuration.builder(context)
                         .name(databaseName)

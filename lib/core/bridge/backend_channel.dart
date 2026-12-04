@@ -57,10 +57,20 @@ class BackendChannel {
       'isArchived': h.isArchived,
       'reminderTime': h.reminderTime,
       'isReminderEnabled': h.isReminderEnabled,
+      'schedule': <String, dynamic>{
+        'scheduleType': h.scheduleType,
+        'targetCount': h.scheduleTargetCount,
+        'intervalDays': h.scheduleIntervalDays,
+        'weekdaysMask': h.scheduleWeekdaysMask,
+        'effectiveFromEpochDay': h.scheduleEffectiveFromEpochDay ?? _epochDay(h.createdAt),
+      },
     };
   }
 
   static Habit habitFromMap(Map<Object?, Object?> map) {
+    final schedule = map['schedule'] is Map
+        ? (map['schedule'] as Map).cast<Object?, Object?>()
+        : const <Object?, Object?>{};
     return Habit(
       id: map['id'] as String,
       title: map['title'] as String,
@@ -88,8 +98,19 @@ class BackendChannel {
       isArchived: (map['isArchived'] as bool?) ?? false,
       reminderTime: map['reminderTime'] as String?,
       isReminderEnabled: (map['isReminderEnabled'] as bool?) ?? false,
+      scheduleType: (schedule['scheduleType'] as String?) ?? 'daily',
+      scheduleTargetCount: (schedule['targetCount'] as num?)?.toInt() ?? 1,
+      scheduleIntervalDays: (schedule['intervalDays'] as num?)?.toInt() ?? 1,
+      scheduleWeekdaysMask: (schedule['weekdaysMask'] as num?)?.toInt() ?? 0,
+      scheduleEffectiveFromEpochDay:
+          (schedule['effectiveFromEpochDay'] as num?)?.toInt(),
     );
   }
+
+  static int _epochDay(DateTime date) =>
+      DateTime.utc(date.year, date.month, date.day)
+          .difference(DateTime.utc(1970, 1, 1))
+          .inDays;
 
   static Map<String, dynamic> logToMap(HabitLog l) {
     return <String, dynamic>{

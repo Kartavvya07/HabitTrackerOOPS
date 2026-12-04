@@ -4,7 +4,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/notifications/notification_provider.dart';
 
 import '../../domain/entities/habit_duration.dart';
-import '../../domain/entities/habit_frequency.dart';
 import '../../domain/entities/habit_type.dart';
 import '../extensions/habit_color_extension.dart';
 import '../providers/create_habit_notifier.dart';
@@ -12,6 +11,7 @@ import '../widgets/color_selector.dart';
 import '../widgets/duration_picker.dart';
 import '../widgets/icon_selector.dart';
 import '../widgets/reminder_time_picker.dart';
+import '../widgets/schedule_picker.dart';
 
 class CreateHabitScreen extends ConsumerStatefulWidget {
   const CreateHabitScreen({super.key});
@@ -142,24 +142,21 @@ class _CreateHabitScreenState extends ConsumerState<CreateHabitScreen> {
                 textInputAction: TextInputAction.done,
               ),
               const SizedBox(height: 20),
-              Text(
-                'Frequency',
-                style: theme.textTheme.titleSmall
-                    ?.copyWith(fontWeight: FontWeight.bold),
-              ),
-              const SizedBox(height: 8),
-              SegmentedButton<HabitFrequency>(
-                segments: HabitFrequency.values.map((freq) {
-                  return ButtonSegment<HabitFrequency>(
-                    value: freq,
-                    label: Text(
-                        freq.name[0].toUpperCase() + freq.name.substring(1)),
-                  );
-                }).toList(),
-                selected: {state.frequency},
-                onSelectionChanged: (Set<HabitFrequency> selected) {
-                  notifier.updateFrequency(selected.first);
-                },
+              SchedulePicker(
+                type: state.scheduleType,
+                targetCount: state.scheduleTargetCount,
+                intervalDays: state.scheduleIntervalDays,
+                weekdaysMask: state.scheduleWeekdaysMask,
+                effectiveFromEpochDay:
+                    state.scheduleEffectiveFromEpochDay ?? _todayEpochDay(),
+                validationError: state.scheduleError,
+                onChanged: (draft) => notifier.updateSchedule(
+                  type: draft.type,
+                  targetCount: draft.targetCount,
+                  intervalDays: draft.intervalDays,
+                  weekdaysMask: draft.weekdaysMask,
+                  effectiveFromEpochDay: draft.effectiveFromEpochDay,
+                ),
               ),
               const SizedBox(height: 20),
               Text(
@@ -288,3 +285,8 @@ class _CreateHabitScreenState extends ConsumerState<CreateHabitScreen> {
     );
   }
 }
+
+int _todayEpochDay() =>
+    DateTime.utc(DateTime.now().year, DateTime.now().month, DateTime.now().day)
+        .difference(DateTime.utc(1970, 1, 1))
+        .inDays;

@@ -5,6 +5,7 @@ import androidx.annotation.Nullable;
 
 import com.habittracker.app.data.db.HabitEntity;
 import com.habittracker.app.data.db.HabitLogEntity;
+import com.habittracker.app.data.db.HabitScheduleEntity;
 import com.habittracker.app.domain.DailyCompletionStats;
 import com.habittracker.app.domain.StreakInfo;
 
@@ -36,6 +37,7 @@ public final class ModelMapper {
         map.put("isArchived", h.isArchived);
         map.put("reminderTime", h.reminderTime);
         map.put("isReminderEnabled", h.isReminderEnabled);
+        map.put("startDateEpochDay", h.startDateEpochDay);
         return map;
     }
 
@@ -80,6 +82,8 @@ public final class ModelMapper {
         map.put("status", l.status);
         map.put("currentValue", l.currentValue);
         map.put("isFrozen", l.isFrozen);
+        map.put("targetEpochDay", l.targetEpochDay);
+        map.put("completedAtMillis", l.completedAtMillis);
         return map;
     }
 
@@ -100,7 +104,53 @@ public final class ModelMapper {
         String status = optString(map, "status", "completed");
         int currentValue = optInt(map, "currentValue", 0);
         boolean isFrozen = optBool(map, "isFrozen", false);
-        return new HabitLogEntity(id, habitId, targetDateMillis, status, currentValue, isFrozen);
+        long targetEpochDay = optLong(map, "targetEpochDay",
+                java.time.Instant.ofEpochMilli(targetDateMillis)
+                        .atZone(java.time.ZoneId.systemDefault()).toLocalDate().toEpochDay());
+        Long completedAtMillis = map.get("completedAtMillis") instanceof Number
+                ? ((Number) map.get("completedAtMillis")).longValue() : null;
+        return new HabitLogEntity(id, habitId, targetDateMillis, status, currentValue,
+                isFrozen, targetEpochDay, completedAtMillis);
+    }
+
+    @NonNull
+    public static Map<String, Object> scheduleToMap(@NonNull HabitScheduleEntity schedule) {
+        Map<String, Object> map = new HashMap<>();
+        map.put("id", schedule.id);
+        map.put("habitId", schedule.habitId);
+        map.put("scheduleType", schedule.scheduleType);
+        map.put("targetCount", schedule.targetCount);
+        map.put("intervalDays", schedule.intervalDays);
+        map.put("weekdaysMask", schedule.weekdaysMask);
+        map.put("effectiveFromEpochDay", schedule.effectiveFromEpochDay);
+        map.put("effectiveToEpochDay", schedule.effectiveToEpochDay);
+        return map;
+    }
+
+    @NonNull
+    public static HabitScheduleEntity mapToSchedule(@NonNull Map<String, Object> map) {
+        String habitId = requireString(map, "habitId");
+        String scheduleType = optString(map, "scheduleType", "daily");
+        int targetCount = optInt(map, "targetCount", 1);
+        int intervalDays = optInt(map, "intervalDays", 1);
+        int weekdaysMask = optInt(map, "weekdaysMask", 0);
+        long effectiveFrom = optLong(map, "effectiveFromEpochDay",
+                java.time.LocalDate.now().toEpochDay());
+        Long effectiveTo = map.get("effectiveToEpochDay") instanceof Number
+                ? ((Number) map.get("effectiveToEpochDay")).longValue() : null;
+        String id = optString(map, "id", habitId + "-schedule-" + effectiveFrom);
+        if (targetCount < 1 || intervalDays < 1 || weekdaysMask < 0 || weekdaysMask > 127) {
+            throw new IllegalArgumentException("Invalid schedule values");
+        }
+        if ("selected_weekdays".equals(scheduleType) && weekdaysMask == 0) {
+            throw new IllegalArgumentException("Select at least one weekday");
+        }
+        if (!java.util.Arrays.asList("daily", "selected_weekdays", "weekly_target",
+                "monthly_target", "every_n_days").contains(scheduleType)) {
+            throw new IllegalArgumentException("Unknown schedule type");
+        }
+        return new HabitScheduleEntity(id, habitId, scheduleType, targetCount,
+                intervalDays, weekdaysMask, effectiveFrom, effectiveTo);
     }
 
     @NonNull

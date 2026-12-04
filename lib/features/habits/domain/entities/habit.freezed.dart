@@ -33,6 +33,11 @@ mixin _$Habit {
   bool get isArchived => throw _privateConstructorUsedError;
   String? get reminderTime => throw _privateConstructorUsedError;
   bool get isReminderEnabled => throw _privateConstructorUsedError;
+  String get scheduleType => throw _privateConstructorUsedError;
+  int get scheduleTargetCount => throw _privateConstructorUsedError;
+  int get scheduleIntervalDays => throw _privateConstructorUsedError;
+  int get scheduleWeekdaysMask => throw _privateConstructorUsedError;
+  int? get scheduleEffectiveFromEpochDay => throw _privateConstructorUsedError;
 
   /// Serializes this Habit to a JSON map.
   Map<String, dynamic> toJson() => throw _privateConstructorUsedError;
@@ -61,7 +66,12 @@ abstract class $HabitCopyWith<$Res> {
       DateTime updatedAt,
       bool isArchived,
       String? reminderTime,
-      bool isReminderEnabled});
+      bool isReminderEnabled,
+      String scheduleType,
+      int scheduleTargetCount,
+      int scheduleIntervalDays,
+      int scheduleWeekdaysMask,
+      int? scheduleEffectiveFromEpochDay});
 }
 
 /// @nodoc
@@ -92,6 +102,11 @@ class _$HabitCopyWithImpl<$Res, $Val extends Habit>
     Object? isArchived = null,
     Object? reminderTime = freezed,
     Object? isReminderEnabled = null,
+    Object? scheduleType = null,
+    Object? scheduleTargetCount = null,
+    Object? scheduleIntervalDays = null,
+    Object? scheduleWeekdaysMask = null,
+    Object? scheduleEffectiveFromEpochDay = freezed,
   }) {
     return _then(_value.copyWith(
       id: null == id
@@ -146,6 +161,26 @@ class _$HabitCopyWithImpl<$Res, $Val extends Habit>
           ? _value.isReminderEnabled
           : isReminderEnabled // ignore: cast_nullable_to_non_nullable
               as bool,
+      scheduleType: null == scheduleType
+          ? _value.scheduleType
+          : scheduleType // ignore: cast_nullable_to_non_nullable
+              as String,
+      scheduleTargetCount: null == scheduleTargetCount
+          ? _value.scheduleTargetCount
+          : scheduleTargetCount // ignore: cast_nullable_to_non_nullable
+              as int,
+      scheduleIntervalDays: null == scheduleIntervalDays
+          ? _value.scheduleIntervalDays
+          : scheduleIntervalDays // ignore: cast_nullable_to_non_nullable
+              as int,
+      scheduleWeekdaysMask: null == scheduleWeekdaysMask
+          ? _value.scheduleWeekdaysMask
+          : scheduleWeekdaysMask // ignore: cast_nullable_to_non_nullable
+              as int,
+      scheduleEffectiveFromEpochDay: freezed == scheduleEffectiveFromEpochDay
+          ? _value.scheduleEffectiveFromEpochDay
+          : scheduleEffectiveFromEpochDay // ignore: cast_nullable_to_non_nullable
+              as int?,
     ) as $Val);
   }
 }
@@ -170,7 +205,12 @@ abstract class _$$HabitImplCopyWith<$Res> implements $HabitCopyWith<$Res> {
       DateTime updatedAt,
       bool isArchived,
       String? reminderTime,
-      bool isReminderEnabled});
+      bool isReminderEnabled,
+      String scheduleType,
+      int scheduleTargetCount,
+      int scheduleIntervalDays,
+      int scheduleWeekdaysMask,
+      int? scheduleEffectiveFromEpochDay});
 }
 
 /// @nodoc
@@ -199,6 +239,11 @@ class __$$HabitImplCopyWithImpl<$Res>
     Object? isArchived = null,
     Object? reminderTime = freezed,
     Object? isReminderEnabled = null,
+    Object? scheduleType = null,
+    Object? scheduleTargetCount = null,
+    Object? scheduleIntervalDays = null,
+    Object? scheduleWeekdaysMask = null,
+    Object? scheduleEffectiveFromEpochDay = freezed,
   }) {
     return _then(_$HabitImpl(
       id: null == id
@@ -253,6 +298,26 @@ class __$$HabitImplCopyWithImpl<$Res>
           ? _value.isReminderEnabled
           : isReminderEnabled // ignore: cast_nullable_to_non_nullable
               as bool,
+      scheduleType: null == scheduleType
+          ? _value.scheduleType
+          : scheduleType // ignore: cast_nullable_to_non_nullable
+              as String,
+      scheduleTargetCount: null == scheduleTargetCount
+          ? _value.scheduleTargetCount
+          : scheduleTargetCount // ignore: cast_nullable_to_non_nullable
+              as int,
+      scheduleIntervalDays: null == scheduleIntervalDays
+          ? _value.scheduleIntervalDays
+          : scheduleIntervalDays // ignore: cast_nullable_to_non_nullable
+              as int,
+      scheduleWeekdaysMask: null == scheduleWeekdaysMask
+          ? _value.scheduleWeekdaysMask
+          : scheduleWeekdaysMask // ignore: cast_nullable_to_non_nullable
+              as int,
+      scheduleEffectiveFromEpochDay: freezed == scheduleEffectiveFromEpochDay
+          ? _value.scheduleEffectiveFromEpochDay
+          : scheduleEffectiveFromEpochDay // ignore: cast_nullable_to_non_nullable
+              as int?,
     ));
   }
 }
@@ -273,7 +338,12 @@ class _$HabitImpl implements _Habit {
       required this.updatedAt,
       this.isArchived = false,
       this.reminderTime,
-      this.isReminderEnabled = false});
+      this.isReminderEnabled = false,
+      this.scheduleType = 'daily',
+      this.scheduleTargetCount = 1,
+      this.scheduleIntervalDays = 1,
+      this.scheduleWeekdaysMask = 0,
+      this.scheduleEffectiveFromEpochDay});
 
   factory _$HabitImpl.fromJson(Map<String, dynamic> json) =>
       _$$HabitImplFromJson(json);
@@ -312,10 +382,24 @@ class _$HabitImpl implements _Habit {
   @override
   @JsonKey()
   final bool isReminderEnabled;
+  @override
+  @JsonKey()
+  final String scheduleType;
+  @override
+  @JsonKey()
+  final int scheduleTargetCount;
+  @override
+  @JsonKey()
+  final int scheduleIntervalDays;
+  @override
+  @JsonKey()
+  final int scheduleWeekdaysMask;
+  @override
+  final int? scheduleEffectiveFromEpochDay;
 
   @override
   String toString() {
-    return 'Habit(id: $id, title: $title, description: $description, icon: $icon, color: $color, frequency: $frequency, habitType: $habitType, targetCount: $targetCount, createdAt: $createdAt, updatedAt: $updatedAt, isArchived: $isArchived, reminderTime: $reminderTime, isReminderEnabled: $isReminderEnabled)';
+    return 'Habit(id: $id, title: $title, description: $description, icon: $icon, color: $color, frequency: $frequency, habitType: $habitType, targetCount: $targetCount, createdAt: $createdAt, updatedAt: $updatedAt, isArchived: $isArchived, reminderTime: $reminderTime, isReminderEnabled: $isReminderEnabled, scheduleType: $scheduleType, scheduleTargetCount: $scheduleTargetCount, scheduleIntervalDays: $scheduleIntervalDays, scheduleWeekdaysMask: $scheduleWeekdaysMask, scheduleEffectiveFromEpochDay: $scheduleEffectiveFromEpochDay)';
   }
 
   @override
@@ -344,7 +428,19 @@ class _$HabitImpl implements _Habit {
             (identical(other.reminderTime, reminderTime) ||
                 other.reminderTime == reminderTime) &&
             (identical(other.isReminderEnabled, isReminderEnabled) ||
-                other.isReminderEnabled == isReminderEnabled));
+                other.isReminderEnabled == isReminderEnabled) &&
+            (identical(other.scheduleType, scheduleType) ||
+                other.scheduleType == scheduleType) &&
+            (identical(other.scheduleTargetCount, scheduleTargetCount) ||
+                other.scheduleTargetCount == scheduleTargetCount) &&
+            (identical(other.scheduleIntervalDays, scheduleIntervalDays) ||
+                other.scheduleIntervalDays == scheduleIntervalDays) &&
+            (identical(other.scheduleWeekdaysMask, scheduleWeekdaysMask) ||
+                other.scheduleWeekdaysMask == scheduleWeekdaysMask) &&
+            (identical(other.scheduleEffectiveFromEpochDay,
+                    scheduleEffectiveFromEpochDay) ||
+                other.scheduleEffectiveFromEpochDay ==
+                    scheduleEffectiveFromEpochDay));
   }
 
   @JsonKey(includeFromJson: false, includeToJson: false)
@@ -363,7 +459,12 @@ class _$HabitImpl implements _Habit {
       updatedAt,
       isArchived,
       reminderTime,
-      isReminderEnabled);
+      isReminderEnabled,
+      scheduleType,
+      scheduleTargetCount,
+      scheduleIntervalDays,
+      scheduleWeekdaysMask,
+      scheduleEffectiveFromEpochDay);
 
   /// Create a copy of Habit
   /// with the given fields replaced by the non-null parameter values.
@@ -395,7 +496,12 @@ abstract class _Habit implements Habit {
       required final DateTime updatedAt,
       final bool isArchived,
       final String? reminderTime,
-      final bool isReminderEnabled}) = _$HabitImpl;
+      final bool isReminderEnabled,
+      final String scheduleType,
+      final int scheduleTargetCount,
+      final int scheduleIntervalDays,
+      final int scheduleWeekdaysMask,
+      final int? scheduleEffectiveFromEpochDay}) = _$HabitImpl;
 
   factory _Habit.fromJson(Map<String, dynamic> json) = _$HabitImpl.fromJson;
 
@@ -425,6 +531,16 @@ abstract class _Habit implements Habit {
   String? get reminderTime;
   @override
   bool get isReminderEnabled;
+  @override
+  String get scheduleType;
+  @override
+  int get scheduleTargetCount;
+  @override
+  int get scheduleIntervalDays;
+  @override
+  int get scheduleWeekdaysMask;
+  @override
+  int? get scheduleEffectiveFromEpochDay;
 
   /// Create a copy of Habit
   /// with the given fields replaced by the non-null parameter values.
