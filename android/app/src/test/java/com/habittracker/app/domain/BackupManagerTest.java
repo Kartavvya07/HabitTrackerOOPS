@@ -111,4 +111,43 @@ public class BackupManagerTest {
                 + "]}";
         backupManager.importJson(targetRepo, targetSettings, bad);
     }
+
+    @Test
+    public void exportWipeDbAndImportPreservesAllFieldsNonDestructively() {
+        sourceRepo.createHabit(new HabitEntity(
+                "h1", "Meditate", "10 min", "spa", "purple", "daily", "timer",
+                600, 1700000000000L, 1700000500000L, false, "07:30", true));
+        sourceRepo.createHabit(new HabitEntity(
+                "h2", "Old Habit", "", "check", "red", "weekly", "boolean",
+                1, 1690000000000L, 1695000000000L, true, null, false));
+        sourceRepo.saveHabitLog(new HabitLogEntity(
+                "l1", "h1", 1700000000000L, "completed", 600, false));
+        sourceRepo.saveHabitLog(new HabitLogEntity(
+                "l2", "h2", 1695000000000L, "skipped", 0, true));
+
+        String json = backupManager.exportJson(sourceRepo, sourceSettings);
+
+        // Wipe source DB completely and add a pre-existing habit that must NOT be wiped on import
+        sourceRepo.deleteHabit("h1");
+        sourceRepo.deleteHabit("h2");
+        assertEquals(0, sourceRepo.getAllHabits().size());
+        sourceRepo.createHabit(new HabitEntity(
+                "h_existing", "Existing", "", "check", "green", "daily", "boolean",
+                1, 1710000000000L, 1710000000000L, false, null, false));
+
+        BackupManager.ImportResult res = backupManager.importJson(sourceRepo, sourceSettings, json);
+        assertEquals(2, res.habitsImported);
+        assertEquals(2, res.logsImported);
+        assertEquals(3, sourceRepo.getAllHabits().size());
+        assertEquals(2, sourceRepo.getAllLogs().size());
+
+        HabitEntity restored = sourceRepo.getHabit("h1");
+        assertEquals("Meditate", restored.title);
+        assertEquals("timer", restored.habitType);
+        assertEquals(600, restored.targetCount);
+        assertEquals("07:30", restored.reminderTime);
+        assertTrue(restored.isReminderEnabled);
+        assertTrue(sourceRepo.getHabit("h2").isArchived);
+        assertTrue(sourceRepo.getHabitLog("l2").isFrozen);
+    }
 }

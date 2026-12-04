@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/bridge/backend_channel.dart';
 import '../../../../core/notifications/notification_provider.dart';
 import '../providers/vacation_mode_provider.dart';
 import '../widgets/battery_optimization_dialog.dart';
@@ -120,6 +122,45 @@ class SettingsScreen extends ConsumerWidget {
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                     child: Text(
+                      'Backup & Restore',
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.bold,
+                        color: theme.colorScheme.primary,
+                      ),
+                    ),
+                  ),
+                  Card(
+                    margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                    child: Column(
+                      children: [
+                        ListTile(
+                          leading: Icon(
+                            Icons.upload_file_outlined,
+                            color: theme.colorScheme.primary,
+                          ),
+                          title: const Text('Export backup'),
+                          subtitle: const Text('Save habits and logs as a JSON file'),
+                          trailing: const Icon(Icons.chevron_right),
+                          onTap: () => _handleExportBackup(context),
+                        ),
+                        const Divider(height: 1),
+                        ListTile(
+                          leading: Icon(
+                            Icons.download_outlined,
+                            color: theme.colorScheme.primary,
+                          ),
+                          title: const Text('Import backup'),
+                          subtitle: const Text('Merge habits and logs from a JSON backup'),
+                          trailing: const Icon(Icons.chevron_right),
+                          onTap: () => _handleImportBackup(context),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                    child: Text(
                       'About',
                       style: theme.textTheme.titleMedium?.copyWith(
                         fontWeight: FontWeight.bold,
@@ -152,5 +193,80 @@ class SettingsScreen extends ConsumerWidget {
         ),
       ),
     );
+  }
+
+  Future<void> _handleExportBackup(BuildContext context) async {
+    try {
+      final result = await BackendChannel.instance
+          .invoke<Map<Object?, Object?>>('exportBackupToFile');
+      if (!context.mounted) return;
+      final cancelled = (result?['cancelled'] as bool?) ?? false;
+      if (!cancelled) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Backup exported successfully')),
+        );
+      }
+    } on PlatformException catch (e) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.message ?? 'Failed to export backup')),
+      );
+    } catch (e) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Failed to export backup: $e')),
+      );
+    }
+  }
+
+  Future<void> _handleImportBackup(BuildContext context) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Import Backup'),
+        content: const Text(
+          'This will merge habits and logs from the selected JSON backup into your existing data without deleting anything.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Import'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !context.mounted) return;
+
+    try {
+      final result = await BackendChannel.instance
+          .invoke<Map<Object?, Object?>>('importBackupFromFile');
+      if (!context.mounted) return;
+      final cancelled = (result?['cancelled'] as bool?) ?? false;
+      if (!cancelled) {
+        final habitsCount = (result?['habitsImported'] as num?)?.toInt() ?? 0;
+        final logsCount = (result?['logsImported'] as num?)?.toInt() ?? 0;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Imported $habitsCount habit(s) and $logsCount log(s)',
+            ),
+          ),
+        );
+      }
+    } on PlatformException catch (e) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.message ?? 'Invalid backup file')),
+      );
+    } catch (e) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Failed to import backup: $e')),
+      );
+    }
   }
 }

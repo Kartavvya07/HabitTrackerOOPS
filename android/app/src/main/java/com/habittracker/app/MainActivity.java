@@ -1,8 +1,13 @@
 package com.habittracker.app;
 
 import android.Manifest;
+import android.app.Activity;
+import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.net.Uri;
 import android.os.Build;
+import android.os.Handler;
+import android.os.Looper;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -14,7 +19,15 @@ import com.habittracker.app.data.db.AppDatabase;
 import com.habittracker.app.data.db.HabitRepository;
 import com.habittracker.app.data.db.LegacyDriftImporter;
 import com.habittracker.app.data.db.SettingsRepository;
+import com.habittracker.app.domain.BackupManager;
 import com.habittracker.app.reminders.ReminderScheduler;
+
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.HashMap;
+import java.util.Map;
 
 import io.flutter.embedding.android.FlutterActivity;
 import io.flutter.embedding.engine.FlutterEngine;
@@ -24,11 +37,19 @@ import io.flutter.plugin.common.MethodChannel;
 public class MainActivity extends FlutterActivity {
 
     private static final int REQUEST_POST_NOTIFICATIONS = 1001;
+    private static final int REQUEST_CREATE_BACKUP = 1002;
+    private static final int REQUEST_OPEN_BACKUP = 1003;
 
+    private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private HabitChannelHandler channelHandler;
     private ReminderScheduler reminderScheduler;
+
     @Nullable
     private MethodChannel.Result pendingPermissionResult;
+    @Nullable
+    private MethodChannel.Result pendingBackupResult;
+    @Nullable
+    private String pendingExportJson;
 
     @Override
     public void configureFlutterEngine(@NonNull FlutterEngine flutterEngine) {
@@ -47,6 +68,20 @@ public class MainActivity extends FlutterActivity {
                 this::requestNotificationPermission
         );
         channelHandler.setAppContext(getApplicationContext());
+        channelHandler.setBackupFileLauncher(new HabitChannelHandler.BackupFileLauncher() {
+            @Override
+            public void exportBackupToFile(
+                    @NonNull String jsonContent,
+                    @NonNull String suggestedFileName,
+                    @NonNull MethodChannel.Result result) {
+                launchCreateBackupPicker(jsonContent, suggestedFileName, result);
+            }
+
+            @Override
+            public void importBackupFromFile(@NonNull MethodChannel.Result result) {
+                launchOpenBackupPicker(result);
+            }
+        });
 
         new MethodChannel(
                 flutterEngine.getDartExecutor().getBinaryMessenger(),
@@ -69,6 +104,105 @@ public class MainActivity extends FlutterActivity {
             }
             reminderScheduler.reconcileReminders(habitRepository, settingsRepository);
         });
+    }
+
+    private void launchCreateBackupPicker(
+            @NonNull String jsonContent,
+            @NonNull String suggestedFileName,
+            @NonNull MethodChannel.Result result) {
+        if (pendingBackupResult != null) {
+            result.error("BUSY", "Another backup operation is already in progress", null);
+            return;
+        }
+        pendingBackupResult = result;
+        pendingExportJson = jsonContent;
+
+        Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.setType("application/json");
+        intent.putExtra(Intent.EXTRA_TITLE, suggestedFileName);
+        startActivityForResult(intent, REQUEST_CREATE_BACKUP);
+    }
+
+    private void launchOpenBackupPicker(@NonNull MethodChannel.Result result) {
+        if (pendingBackupResult != null) {
+            result.error("BUSY", "Another backup operation is already in progress", null);
+            return;
+        }
+        pendingBackupResult = result;
+
+        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.setType("application/json");
+        intent.putExtra(Intent.EXTRA_MIME_TYPES, new String[]{
+                "application/json", "text/plain", "application/octet-stream"
+        });
+        startActivityForResult(intent, REQUEST_OPEN_BACKUP);
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, @Nullable Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+
+        if (requestCode != REQUEST_CREATE_BACKUP && requestCode != REQUEST_OPEN_BACKUP) {
+            return;
+        }
+
+        MethodChannel.Result result = pendingBackupResult;
+        String exportJson = pendingExportJson;
+        pendingBackupResult = null;
+        pendingExportJson = null;
+
+        if (result == null) return;
+
+        if (resultCode != Activity.RESULT_OK || data == null || data.getData() == null) {
+            Map<String, Object> cancelled = new HashMap<>();
+            cancelled.put("cancelled", true);
+            result.success(cancelled);
+            return;
+        }
+
+        Uri uri = data.getData();
+        if (requestCode == REQUEST_CREATE_BACKUP) {
+            AppDatabase.databaseWriteExecutor.execute(() -> {
+                try (OutputStream os = getContentResolver().openOutputStream(uri)) {
+                    if (os == null || exportJson == null) {
+                        throw new IllegalStateException("Unable to open destination file");
+                    }
+                    os.write(exportJson.getBytes(StandardCharsets.UTF_8));
+                    os.flush();
+                    Map<String, Object> res = new HashMap<>();
+                    res.put("cancelled", false);
+                    mainHandler.post(() -> result.success(res));
+                } catch (Exception e) {
+                    mainHandler.post(() -> result.error("BACKUP_WRITE_ERROR", e.getMessage(), null));
+                }
+            });
+        } else {
+            AppDatabase.databaseWriteExecutor.execute(() -> {
+                try (InputStream is = getContentResolver().openInputStream(uri);
+                     ByteArrayOutputStream bos = new ByteArrayOutputStream()) {
+                    if (is == null) {
+                        throw new IllegalStateException("Unable to open selected file");
+                    }
+                    byte[] buf = new byte[4096];
+                    int read;
+                    while ((read = is.read(buf)) != -1) {
+                        bos.write(buf, 0, read);
+                    }
+                    String json = bos.toString(StandardCharsets.UTF_8.name());
+                    BackupManager.ImportResult importResult =
+                            channelHandler.importBackupJsonSync(json);
+                    Map<String, Object> res = importResult.toMap();
+                    res.put("cancelled", false);
+                    mainHandler.post(() -> result.success(res));
+                } catch (IllegalArgumentException e) {
+                    mainHandler.post(() -> result.error("INVALID_BACKUP", e.getMessage(), null));
+                } catch (Exception e) {
+                    mainHandler.post(() -> result.error("BACKUP_READ_ERROR", e.getMessage(), null));
+                }
+            });
+        }
     }
 
     private void requestNotificationPermission(@NonNull MethodChannel.Result result) {

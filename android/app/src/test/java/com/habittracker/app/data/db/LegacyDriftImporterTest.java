@@ -221,4 +221,51 @@ public class LegacyDriftImporterTest {
         assertFalse(settingsRepository.isVacationModeEnabled());
         assertTrue(roomDb.habitDao().getAllHabits().isEmpty());
     }
+
+    @Test
+    public void failedImportLeavesRoomEmptyDoesNotSetFlagAndRetriesCleanly() {
+        File flutterDir = context.getDir("flutter", Context.MODE_PRIVATE);
+        File dbFile = new File(flutterDir, "habit_tracker.sqlite");
+        if (dbFile.exists()) {
+            //noinspection ResultOfMethodCallIgnored
+            dbFile.delete();
+        }
+
+        // Create a DB with valid habits table + 1 row, but broken habit_logs (missing target_date)
+        SQLiteDatabase brokenDb = SQLiteDatabase.openOrCreateDatabase(dbFile, null);
+        brokenDb.execSQL(
+                "CREATE TABLE habits (id TEXT PRIMARY KEY, title TEXT NOT NULL, description TEXT NOT NULL DEFAULT '', "
+                        + "icon TEXT NOT NULL DEFAULT 'check', color TEXT NOT NULL, frequency TEXT NOT NULL, "
+                        + "habit_type TEXT NOT NULL, target_count INTEGER NOT NULL DEFAULT 1, "
+                        + "created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL, is_archived INTEGER NOT NULL DEFAULT 0);"
+        );
+        brokenDb.execSQL(
+                "INSERT INTO habits VALUES ('h1', 'Run', '', 'check', 'blue', 'daily', 'boolean', 1, 1710000000, 1710000000, 0);"
+        );
+        brokenDb.execSQL("CREATE TABLE habit_logs (id TEXT PRIMARY KEY, habit_id TEXT NOT NULL);");
+        brokenDb.close();
+
+        long originalLength = dbFile.length();
+        boolean threw = false;
+        try {
+            importer.importIfNeeded();
+        } catch (RuntimeException expected) {
+            threw = true;
+        }
+
+        assertTrue(threw);
+        assertFalse(settingsRepository.isLegacyImportDone());
+        assertTrue(roomDb.habitDao().getAllHabits().isEmpty());
+        assertTrue(roomDb.habitLogDao().getAllLogs().isEmpty());
+        assertTrue(dbFile.exists());
+        assertEquals(originalLength, dbFile.length());
+
+        // Replace with a valid DB and verify retry succeeds
+        createLegacyDriftDb(1710000000L, 1710028800L);
+        boolean retried = importer.importIfNeeded();
+        assertTrue(retried);
+        assertTrue(settingsRepository.isLegacyImportDone());
+        assertEquals(2, roomDb.habitDao().getAllHabits().size());
+        assertEquals(2, roomDb.habitLogDao().getAllLogs().size());
+    }
 }

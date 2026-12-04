@@ -51,6 +51,13 @@ public class HabitChannelHandler implements
         void requestNotificationPermission(@NonNull MethodChannel.Result result);
     }
 
+    public interface BackupFileLauncher {
+        void exportBackupToFile(@NonNull String jsonContent, @NonNull String suggestedFileName,
+                                @NonNull MethodChannel.Result result);
+
+        void importBackupFromFile(@NonNull MethodChannel.Result result);
+    }
+
     private final HabitRepository habitRepository;
     private final SettingsRepository settingsRepository;
     private final StreakCalculator streakCalculator;
@@ -60,6 +67,8 @@ public class HabitChannelHandler implements
     private final ReminderScheduler reminderScheduler;
     @Nullable
     private final PermissionRequester permissionRequester;
+    @Nullable
+    private BackupFileLauncher backupFileLauncher;
     private final ExecutorService executor;
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
 
@@ -121,6 +130,10 @@ public class HabitChannelHandler implements
         this.appContext = context.getApplicationContext();
     }
 
+    public void setBackupFileLauncher(@Nullable BackupFileLauncher launcher) {
+        this.backupFileLauncher = launcher;
+    }
+
     @Override
     public void onTableChanged(@NonNull String tableName) {
         if (appContext != null && ("habits".equals(tableName) || "logs".equals(tableName))) {
@@ -146,6 +159,30 @@ public class HabitChannelHandler implements
             } else {
                 result.success(reminderScheduler != null && reminderScheduler.hasNotificationPermission());
             }
+            return;
+        }
+        if ("exportBackupToFile".equals(call.method)) {
+            if (backupFileLauncher == null) {
+                result.error("UNAVAILABLE", "Backup file picker unavailable", null);
+                return;
+            }
+            executor.execute(() -> {
+                try {
+                    String json = new BackupManager().exportJson(habitRepository, settingsRepository);
+                    String fileName = "habit-tracker-backup-" + java.time.LocalDate.now() + ".json";
+                    mainHandler.post(() -> backupFileLauncher.exportBackupToFile(json, fileName, result));
+                } catch (Exception e) {
+                    mainHandler.post(() -> result.error("BACKUP_ERROR", e.getMessage(), null));
+                }
+            });
+            return;
+        }
+        if ("importBackupFromFile".equals(call.method)) {
+            if (backupFileLauncher == null) {
+                result.error("UNAVAILABLE", "Backup file picker unavailable", null);
+                return;
+            }
+            backupFileLauncher.importBackupFromFile(result);
             return;
         }
         executor.execute(() -> {
@@ -392,16 +429,24 @@ public class HabitChannelHandler implements
             case "importBackupJson": {
                 String json = call.argument("json");
                 if (json == null) throw new IllegalArgumentException("Missing json");
-                BackupManager.ImportResult res = new BackupManager()
-                        .importJson(habitRepository, settingsRepository, json);
-                if (reminderScheduler != null) {
-                    reminderScheduler.reconcileReminders(habitRepository, settingsRepository);
-                }
-                return res.toMap();
+                return importBackupJsonSync(json).toMap();
             }
             default:
                 throw new IllegalArgumentException("Unsupported method: " + call.method);
         }
+    }
+
+    @NonNull
+    public BackupManager.ImportResult importBackupJsonSync(@NonNull String json) {
+        BackupManager.ImportResult res = new BackupManager()
+                .importJson(habitRepository, settingsRepository, json);
+        if (reminderScheduler != null) {
+            reminderScheduler.reconcileReminders(habitRepository, settingsRepository);
+        }
+        onTableChanged("habits");
+        onTableChanged("logs");
+        onTableChanged("settings");
+        return res;
     }
 
     @Nullable
