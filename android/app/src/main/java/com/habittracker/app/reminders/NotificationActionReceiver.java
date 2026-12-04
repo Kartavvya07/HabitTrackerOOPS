@@ -1,0 +1,61 @@
+package com.habittracker.app.reminders;
+
+import android.app.NotificationManager;
+import android.content.BroadcastReceiver;
+import android.content.Context;
+import android.content.Intent;
+
+import com.habittracker.app.data.db.AppDatabase;
+import com.habittracker.app.data.db.HabitRepository;
+import com.habittracker.app.domain.HabitProgressEvaluator;
+
+/**
+ * Handles notification action buttons ("Mark Complete", "Snooze 15m") in the background.
+ */
+public class NotificationActionReceiver extends BroadcastReceiver {
+
+    public static final String ACTION_MARK_COMPLETE = "com.habittracker.app.ACTION_MARK_COMPLETE";
+    public static final String ACTION_SNOOZE_15M = "com.habittracker.app.ACTION_SNOOZE_15M";
+
+    @Override
+    public void onReceive(Context context, Intent intent) {
+        if (intent == null || intent.getAction() == null) return;
+
+        String action = intent.getAction();
+        String habitId = intent.getStringExtra(ReminderScheduler.EXTRA_HABIT_ID);
+        int notificationId = intent.getIntExtra(ReminderScheduler.EXTRA_NOTIFICATION_ID, 0);
+
+        if (habitId == null || habitId.isEmpty()) return;
+
+        NotificationManager nm =
+                (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
+        if (nm != null && notificationId != 0) {
+            nm.cancel(notificationId);
+        }
+
+        if (ACTION_MARK_COMPLETE.equals(action)) {
+            PendingResult pendingResult = goAsync();
+            AppDatabase.databaseWriteExecutor.execute(() -> {
+                try {
+                    AppDatabase db = AppDatabase.getInstance(context);
+                    HabitRepository repo = new HabitRepository(db);
+                    HabitProgressEvaluator evaluator = new HabitProgressEvaluator();
+                    evaluator.logProgress(repo, habitId, null, null, null, "completed", null, null);
+                } catch (Exception ignored) {
+                } finally {
+                    pendingResult.finish();
+                }
+            });
+        } else if (ACTION_SNOOZE_15M.equals(action)) {
+            ReminderScheduler scheduler = new ReminderScheduler(context);
+            long snoozeAtMillis = System.currentTimeMillis() + 15L * 60L * 1000L;
+            scheduler.scheduleAlarm(
+                    ReminderScheduler.getSnoozeNotificationId(habitId),
+                    "Snoozed Habit",
+                    "Time to complete your habit!",
+                    snoozeAtMillis,
+                    habitId
+            );
+        }
+    }
+}

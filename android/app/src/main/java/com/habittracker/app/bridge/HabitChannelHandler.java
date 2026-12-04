@@ -16,6 +16,7 @@ import com.habittracker.app.domain.DailyCompletionStats;
 import com.habittracker.app.domain.HabitProgressEvaluator;
 import com.habittracker.app.domain.StreakCalculator;
 import com.habittracker.app.domain.StreakInfo;
+import com.habittracker.app.reminders.ReminderScheduler;
 
 import java.time.Instant;
 import java.time.LocalDate;
@@ -43,11 +44,19 @@ public class HabitChannelHandler implements
     public static final String METHOD_CHANNEL = "com.habittracker.app/backend";
     public static final String CHANGES_EVENT_CHANNEL = "com.habittracker.app/events/changes";
 
+    public interface PermissionRequester {
+        void requestNotificationPermission(@NonNull MethodChannel.Result result);
+    }
+
     private final HabitRepository habitRepository;
     private final SettingsRepository settingsRepository;
     private final StreakCalculator streakCalculator;
     private final DailyCompletionCalculator dailyCompletionCalculator;
     private final HabitProgressEvaluator progressEvaluator;
+    @Nullable
+    private final ReminderScheduler reminderScheduler;
+    @Nullable
+    private final PermissionRequester permissionRequester;
     private final ExecutorService executor;
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
 
@@ -56,13 +65,17 @@ public class HabitChannelHandler implements
 
     public HabitChannelHandler(
             @NonNull HabitRepository habitRepository,
-            @NonNull SettingsRepository settingsRepository) {
+            @NonNull SettingsRepository settingsRepository,
+            @Nullable ReminderScheduler reminderScheduler,
+            @Nullable PermissionRequester permissionRequester) {
         this(
                 habitRepository,
                 settingsRepository,
                 new StreakCalculator(),
                 new DailyCompletionCalculator(),
                 new HabitProgressEvaluator(),
+                reminderScheduler,
+                permissionRequester,
                 AppDatabase.databaseWriteExecutor
         );
     }
@@ -73,12 +86,16 @@ public class HabitChannelHandler implements
             @NonNull StreakCalculator streakCalculator,
             @NonNull DailyCompletionCalculator dailyCompletionCalculator,
             @NonNull HabitProgressEvaluator progressEvaluator,
+            @Nullable ReminderScheduler reminderScheduler,
+            @Nullable PermissionRequester permissionRequester,
             @NonNull ExecutorService executor) {
         this.habitRepository = habitRepository;
         this.settingsRepository = settingsRepository;
         this.streakCalculator = streakCalculator;
         this.dailyCompletionCalculator = dailyCompletionCalculator;
         this.progressEvaluator = progressEvaluator;
+        this.reminderScheduler = reminderScheduler;
+        this.permissionRequester = permissionRequester;
         this.executor = executor;
         this.habitRepository.setChangeListener(this);
         this.settingsRepository.setChangeListener(this);
@@ -110,6 +127,14 @@ public class HabitChannelHandler implements
 
     @Override
     public void onMethodCall(@NonNull MethodCall call, @NonNull MethodChannel.Result result) {
+        if ("requestNotificationPermissions".equals(call.method)) {
+            if (permissionRequester != null) {
+                permissionRequester.requestNotificationPermission(result);
+            } else {
+                result.success(reminderScheduler != null && reminderScheduler.hasNotificationPermission());
+            }
+            return;
+        }
         executor.execute(() -> {
             try {
                 Object response = dispatch(call);
@@ -129,31 +154,54 @@ public class HabitChannelHandler implements
             case "createHabit": {
                 Map<String, Object> map = call.argument("habit");
                 if (map == null) throw new IllegalArgumentException("Missing habit");
-                habitRepository.createHabit(ModelMapper.mapToHabit(map));
+                HabitEntity habit = ModelMapper.mapToHabit(map);
+                habitRepository.createHabit(habit);
+                if (reminderScheduler != null && habit.isReminderEnabled) {
+                    reminderScheduler.scheduleForHabit(habit, settingsRepository);
+                }
                 return null;
             }
             case "updateHabit": {
                 Map<String, Object> map = call.argument("habit");
                 if (map == null) throw new IllegalArgumentException("Missing habit");
-                habitRepository.updateHabit(ModelMapper.mapToHabit(map));
+                HabitEntity habit = ModelMapper.mapToHabit(map);
+                habitRepository.updateHabit(habit);
+                if (reminderScheduler != null) {
+                    reminderScheduler.cancelHabitReminder(habit.id);
+                    if (habit.isReminderEnabled && !habit.isArchived) {
+                        reminderScheduler.scheduleForHabit(habit, settingsRepository);
+                    }
+                }
                 return null;
             }
             case "archiveHabit": {
                 String id = call.argument("id");
                 if (id == null) throw new IllegalArgumentException("Missing id");
                 habitRepository.archiveHabit(id, System.currentTimeMillis());
+                if (reminderScheduler != null) {
+                    reminderScheduler.cancelHabitReminder(id);
+                }
                 return null;
             }
             case "restoreHabit": {
                 String id = call.argument("id");
                 if (id == null) throw new IllegalArgumentException("Missing id");
                 habitRepository.restoreHabit(id, System.currentTimeMillis());
+                if (reminderScheduler != null) {
+                    HabitEntity habit = habitRepository.getHabit(id);
+                    if (habit != null && habit.isReminderEnabled) {
+                        reminderScheduler.scheduleForHabit(habit, settingsRepository);
+                    }
+                }
                 return null;
             }
             case "deleteHabit": {
                 String id = call.argument("id");
                 if (id == null) throw new IllegalArgumentException("Missing id");
                 habitRepository.deleteHabit(id);
+                if (reminderScheduler != null) {
+                    reminderScheduler.cancelHabitReminder(id);
+                }
                 return null;
             }
             case "getHabit": {
@@ -270,8 +318,62 @@ public class HabitChannelHandler implements
             case "setVacationMode": {
                 Boolean enabled = call.argument("enabled");
                 settingsRepository.setVacationModeEnabled(enabled != null && enabled);
+                if (reminderScheduler != null) {
+                    reminderScheduler.reconcileReminders(habitRepository, settingsRepository);
+                }
                 return null;
             }
+            case "hasNotificationPermissions":
+                return reminderScheduler != null && reminderScheduler.hasNotificationPermission();
+            case "reconcileReminders":
+                if (reminderScheduler != null) {
+                    reminderScheduler.reconcileReminders(habitRepository, settingsRepository);
+                }
+                return null;
+            case "showNotificationNow": {
+                if (reminderScheduler == null) return null;
+                Integer id = call.argument("id");
+                String title = call.argument("title");
+                String body = call.argument("body");
+                String payload = call.argument("payload");
+                reminderScheduler.showNotificationNow(
+                        id != null ? id : 0,
+                        title != null ? title : "Habit Tracker",
+                        body != null ? body : "",
+                        payload
+                );
+                return null;
+            }
+            case "scheduleNotification": {
+                if (reminderScheduler == null) return null;
+                Integer id = call.argument("id");
+                String title = call.argument("title");
+                String body = call.argument("body");
+                Long scheduledMillis = getLongArg(call, "scheduledDateMillis");
+                String payload = call.argument("payload");
+                if (scheduledMillis != null) {
+                    reminderScheduler.scheduleAlarm(
+                            id != null ? id : 0,
+                            title != null ? title : "Habit Tracker",
+                            body != null ? body : "",
+                            scheduledMillis,
+                            payload
+                    );
+                }
+                return null;
+            }
+            case "cancelNotification": {
+                Integer id = call.argument("id");
+                if (reminderScheduler != null && id != null) {
+                    reminderScheduler.cancelNotification(id);
+                }
+                return null;
+            }
+            case "cancelAllNotifications":
+                if (reminderScheduler != null) {
+                    reminderScheduler.cancelAllNotifications(habitRepository);
+                }
+                return null;
             default:
                 throw new IllegalArgumentException("Unsupported method: " + call.method);
         }
