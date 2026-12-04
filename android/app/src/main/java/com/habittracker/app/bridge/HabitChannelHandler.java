@@ -1,5 +1,6 @@
 package com.habittracker.app.bridge;
 
+import android.content.Context;
 import android.os.Handler;
 import android.os.Looper;
 
@@ -17,6 +18,7 @@ import com.habittracker.app.domain.HabitProgressEvaluator;
 import com.habittracker.app.domain.StreakCalculator;
 import com.habittracker.app.domain.StreakInfo;
 import com.habittracker.app.reminders.ReminderScheduler;
+import com.habittracker.app.widget.HabitWidgetProvider;
 
 import java.time.Instant;
 import java.time.LocalDate;
@@ -111,8 +113,18 @@ public class HabitChannelHandler implements
         this.eventSink = null;
     }
 
+    @Nullable
+    private Context appContext;
+
+    public void setAppContext(@NonNull Context context) {
+        this.appContext = context.getApplicationContext();
+    }
+
     @Override
     public void onTableChanged(@NonNull String tableName) {
+        if (appContext != null && ("habits".equals(tableName) || "logs".equals(tableName))) {
+            HabitWidgetProvider.requestRefresh(appContext);
+        }
         EventChannel.EventSink sink = this.eventSink;
         if (sink == null) return;
         Map<String, Object> payload = new HashMap<>();

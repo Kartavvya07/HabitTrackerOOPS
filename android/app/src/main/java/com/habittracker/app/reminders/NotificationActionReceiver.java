@@ -8,6 +8,7 @@ import android.content.Intent;
 import com.habittracker.app.data.db.AppDatabase;
 import com.habittracker.app.data.db.HabitRepository;
 import com.habittracker.app.domain.HabitProgressEvaluator;
+import com.habittracker.app.widget.HabitWidgetProvider;
 
 /**
  * Handles notification action buttons ("Mark Complete", "Snooze 15m") in the background.
@@ -41,6 +42,7 @@ public class NotificationActionReceiver extends BroadcastReceiver {
                     HabitRepository repo = new HabitRepository(db);
                     HabitProgressEvaluator evaluator = new HabitProgressEvaluator();
                     evaluator.logProgress(repo, habitId, null, null, null, "completed", null, null);
+                    HabitWidgetProvider.requestRefresh(context);
                 } catch (Exception ignored) {
                 } finally {
                     pendingResult.finish();

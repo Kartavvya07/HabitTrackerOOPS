@@ -46,6 +46,7 @@ public class MainActivity extends FlutterActivity {
                 reminderScheduler,
                 this::requestNotificationPermission
         );
+        channelHandler.setAppContext(getApplicationContext());
 
         new MethodChannel(
                 flutterEngine.getDartExecutor().getBinaryMessenger(),
