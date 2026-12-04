@@ -12,6 +12,7 @@ import com.habittracker.app.data.db.HabitEntity;
 import com.habittracker.app.data.db.HabitLogEntity;
 import com.habittracker.app.data.db.HabitRepository;
 import com.habittracker.app.data.db.SettingsRepository;
+import com.habittracker.app.domain.BackupManager;
 import com.habittracker.app.domain.DailyCompletionCalculator;
 import com.habittracker.app.domain.DailyCompletionStats;
 import com.habittracker.app.domain.HabitProgressEvaluator;
@@ -386,6 +387,18 @@ public class HabitChannelHandler implements
                     reminderScheduler.cancelAllNotifications(habitRepository);
                 }
                 return null;
+            case "exportBackupJson":
+                return new BackupManager().exportJson(habitRepository, settingsRepository);
+            case "importBackupJson": {
+                String json = call.argument("json");
+                if (json == null) throw new IllegalArgumentException("Missing json");
+                BackupManager.ImportResult res = new BackupManager()
+                        .importJson(habitRepository, settingsRepository, json);
+                if (reminderScheduler != null) {
+                    reminderScheduler.reconcileReminders(habitRepository, settingsRepository);
+                }
+                return res.toMap();
+            }
             default:
                 throw new IllegalArgumentException("Unsupported method: " + call.method);
         }
