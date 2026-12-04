@@ -1,0 +1,96 @@
+package com.habittracker.app.domain;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+
+import com.habittracker.app.data.db.HabitEntity;
+import com.habittracker.app.data.db.HabitLogEntity;
+import com.habittracker.app.data.db.HabitRepository;
+
+import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+
+/**
+ * Pure Java calculator for daily habit completion statistics.
+ * Matches Dart's GetDailyCompletionUseCase.
+ */
+public class DailyCompletionCalculator {
+
+    private final Clock clock;
+
+    public DailyCompletionCalculator() {
+        this(Clock.systemDefaultZone());
+    }
+
+    public DailyCompletionCalculator(@NonNull Clock clock) {
+        this.clock = clock;
+    }
+
+    @NonNull
+    public DailyCompletionStats execute(
+            @NonNull HabitRepository repository,
+            @Nullable Long targetDateMillis) {
+        ZoneId zone = clock.getZone();
+        LocalDate date = targetDateMillis != null
+                ? Instant.ofEpochMilli(targetDateMillis).atZone(zone).toLocalDate()
+                : LocalDate.now(clock);
+
+        long startMillis = date.atStartOfDay(zone).toInstant().toEpochMilli();
+        long endMillis = date.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli() - 1;
+
+        List<HabitEntity> activeHabits = repository.getActiveHabits();
+        List<HabitLogEntity> logs = repository.getLogsForDateRange(startMillis, endMillis, null);
+        return calculate(activeHabits, logs, date);
+    }
+
+    @NonNull
+    public DailyCompletionStats calculate(
+            @NonNull List<HabitEntity> habits,
+            @NonNull List<HabitLogEntity> logsForDate,
+            @Nullable LocalDate targetDate) {
+        ZoneId zone = clock.getZone();
+        LocalDate date = targetDate != null ? targetDate : LocalDate.now(clock);
+        long normalizedDateMillis = date.atStartOfDay(zone).toInstant().toEpochMilli();
+
+        int totalCount = 0;
+        for (HabitEntity habit : habits) {
+            if (!habit.isArchived) {
+                totalCount++;
+            }
+        }
+
+        if (totalCount == 0) {
+            return new DailyCompletionStats(normalizedDateMillis, 0, 0, 0.0, false);
+        }
+
+        Set<String> completedHabitIds = new HashSet<>();
+        for (HabitLogEntity log : logsForDate) {
+            if ("completed".equals(log.status)) {
+                completedHabitIds.add(log.habitId);
+            }
+        }
+
+        int completedCount = 0;
+        for (HabitEntity habit : habits) {
+            if (!habit.isArchived && completedHabitIds.contains(habit.id)) {
+                completedCount++;
+            }
+        }
+
+        double percentage = (double) completedCount / (double) totalCount;
+        boolean isFullyCompleted = completedCount == totalCount;
+
+        return new DailyCompletionStats(
+                normalizedDateMillis,
+                totalCount,
+                completedCount,
+                percentage,
+                isFullyCompleted
+        );
+    }
+}
