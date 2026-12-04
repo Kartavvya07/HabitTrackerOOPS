@@ -8,6 +8,7 @@ import '../../../habits/presentation/providers/use_case_providers.dart';
 import '../providers/dashboard_provider.dart';
 import '../providers/dashboard_state.dart';
 import '../widgets/daily_summary_card.dart';
+import '../widgets/date_navigation_bar.dart';
 import '../widgets/habit_card.dart';
 import '../widgets/vacation_banner.dart';
 
@@ -185,9 +186,12 @@ class _DashboardLoadedView extends ConsumerWidget {
 
     return ListView.builder(
       padding: const EdgeInsets.only(top: 4, bottom: 88),
-      itemCount: habits.length + 2,
+      itemCount: habits.length + 3,
       itemBuilder: (context, index) {
         if (index == 0) {
+          return const DateNavigationBar();
+        }
+        if (index == 1) {
           return VacationBanner(
             isActive: isVacationModeActive,
             onToggle: () {
@@ -195,10 +199,10 @@ class _DashboardLoadedView extends ConsumerWidget {
             },
           );
         }
-        if (index == 1) {
+        if (index == 2) {
           return const DailySummaryCard();
         }
-        final habit = habits[index - 2];
+        final habit = habits[index - 3];
         return Dismissible(
           key: ValueKey('dismissible-${habit.id}'),
           background: Container(

@@ -279,6 +279,33 @@ public class HabitChannelHandlerTest {
         assertNotNull(result[0]);
     }
 
+    @Test
+    public void editingExistingPastLogClearsCompletionTimestampAndPreservesLogId() {
+        HabitEntity habit = new HabitEntity(
+                "past-edit-existing", "Past edit", "", "check", "blue", "daily", "boolean",
+                1, System.currentTimeMillis(), System.currentTimeMillis(), false, null, false);
+        habitRepository.createHabit(habit);
+        java.time.LocalDate yesterday = java.time.LocalDate.now().minusDays(1);
+        long dateMillis = yesterday.atStartOfDay(java.time.ZoneId.systemDefault())
+                .toInstant().toEpochMilli();
+        String stableId = "historic-log-id";
+        db.habitLogDao().upsertLog(new HabitLogEntity(stableId, habit.id, dateMillis,
+                "completed", 1, false, yesterday.toEpochDay(), 123456L));
+
+        Map<String, Object> args = new HashMap<>();
+        args.put("habitId", habit.id);
+        args.put("targetDateMillis", dateMillis);
+        args.put("currentValue", 0);
+        args.put("status", "failed");
+        final Object[] result = new Object[1];
+        handler.onMethodCall(new MethodCall("updateProgressForDate", args), channelResult(result));
+        Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();
+
+        HabitLogEntity saved = habitRepository.getLogForHabitAndDate(habit.id, yesterday.toEpochDay());
+        assertEquals(stableId, saved.id);
+        assertEquals(null, saved.completedAtMillis);
+    }
+
     private MethodChannel.Result channelResult(final Object[] capture) {
         return new MethodChannel.Result() {
             @Override public void success(@Nullable Object value) { capture[0] = value; }

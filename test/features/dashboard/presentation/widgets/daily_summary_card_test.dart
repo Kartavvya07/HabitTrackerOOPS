@@ -20,6 +20,7 @@ void main() {
       final container = ProviderContainer(
         overrides: [
           vacationModeRepositoryProvider.overrideWithValue(vacationRepository),
+          todayLogsStreamProvider.overrideWith((ref) => Stream.value([])),
           todayCompletionsProvider.overrideWith(
             (ref) => Stream.value(
               DailyCompletionStats(
@@ -54,10 +55,12 @@ void main() {
       container.dispose();
     });
 
-    testWidgets('renders celebratory text when fully completed', (tester) async {
+    testWidgets('renders celebratory text when fully completed',
+        (tester) async {
       final container = ProviderContainer(
         overrides: [
           vacationModeRepositoryProvider.overrideWithValue(vacationRepository),
+          todayLogsStreamProvider.overrideWith((ref) => Stream.value([])),
           todayCompletionsProvider.overrideWith(
             (ref) => Stream.value(
               DailyCompletionStats(

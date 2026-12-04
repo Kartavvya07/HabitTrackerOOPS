@@ -91,7 +91,9 @@ public class HabitRepository {
 
     public void saveHabitLog(@NonNull HabitLogEntity log) {
         HabitLogEntity previous = habitLogDao.getLogById(log.id);
-        if (previous != null) {
+        if (log.targetEpochDay != LocalDate.now().toEpochDay()) {
+            log.completedAtMillis = null;
+        } else if (previous != null) {
             log.completedAtMillis = previous.completedAtMillis;
         } else if ("completed".equals(log.status)
                 && log.targetEpochDay == LocalDate.now().toEpochDay()) {
@@ -107,7 +109,9 @@ public class HabitRepository {
         if (logs.isEmpty()) return;
         for (HabitLogEntity log : logs) {
             HabitLogEntity previous = habitLogDao.getLogById(log.id);
-            if (previous != null) {
+            if (log.targetEpochDay != LocalDate.now().toEpochDay()) {
+                log.completedAtMillis = null;
+            } else if (previous != null) {
                 log.completedAtMillis = previous.completedAtMillis;
             } else if ("completed".equals(log.status)
                     && log.targetEpochDay == LocalDate.now().toEpochDay()) {

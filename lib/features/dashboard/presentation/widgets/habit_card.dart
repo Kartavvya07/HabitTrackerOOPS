@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/utils/duration_formatter.dart';
+import '../../../../core/bridge/backend_channel.dart';
 import '../../../habits/domain/entities/habit.dart';
 import '../../../habits/domain/entities/habit_duration.dart';
 import '../../../habits/domain/entities/habit_frequency.dart';
@@ -16,6 +17,7 @@ import '../../../habits/presentation/providers/timer_countdown_notifier.dart';
 import '../../../habits/presentation/providers/use_case_providers.dart';
 import '../../../habits/presentation/widgets/numeric_progress_bottom_sheet.dart';
 import '../../../habits/presentation/widgets/timer_progress_bottom_sheet.dart';
+import '../../../habits/presentation/widgets/past_date_progress_editor.dart';
 import '../../../settings/presentation/providers/vacation_mode_provider.dart';
 import 'streak_badge.dart';
 
@@ -113,13 +115,13 @@ class _HabitCardState extends ConsumerState<HabitCard> {
 
     try {
       final useCase = ref.read(logHabitProgressUseCaseProvider);
-      final newStatus = currentlyCompleted
-          ? HabitLogStatus.failed
-          : HabitLogStatus.completed;
+      final newStatus =
+          currentlyCompleted ? HabitLogStatus.failed : HabitLogStatus.completed;
       final newValue = currentlyCompleted ? 0 : 1;
 
       await useCase.execute(
         habitId: widget.habit.id,
+        targetDate: ref.read(selectedDashboardDateProvider),
         status: newStatus,
         value: newValue,
       );
@@ -141,9 +143,71 @@ class _HabitCardState extends ConsumerState<HabitCard> {
     }
   }
 
-  void _onCardTapped(BuildContext context, HabitLog? currentLog) {
+  Future<void> _undoPastDateChange(
+    DateTime date,
+    PastDateEditResult change,
+  ) async {
+    final targetDateMillis =
+        DateTime(date.year, date.month, date.day, 12).millisecondsSinceEpoch;
+    try {
+      if (change.previousLog == null) {
+        await BackendChannel.instance.invoke<void>('deleteProgressForDate', {
+          'habitId': widget.habit.id,
+          'targetDateMillis': targetDateMillis,
+        });
+      } else {
+        final oldLog = change.previousLog!;
+        await BackendChannel.instance.invoke<Map<Object?, Object?>>(
+          'updateProgressForDate',
+          {
+            'habitId': widget.habit.id,
+            'targetDateMillis': targetDateMillis,
+            'currentValue': oldLog.currentValue,
+            'status': oldLog.status.name,
+            'isFrozen': oldLog.isFrozen,
+          },
+        );
+      }
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not undo this correction: $error')),
+        );
+      }
+    }
+  }
+
+  Future<void> _onCardTapped(BuildContext context, HabitLog? currentLog) async {
     if (widget.onTap != null) {
       widget.onTap!();
+      return;
+    }
+
+    final selectedDate = ref.read(selectedDashboardDateProvider);
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    if (selectedDate.isBefore(today)) {
+      final change = await showModalBottomSheet<PastDateEditResult>(
+        context: context,
+        isScrollControlled: true,
+        useSafeArea: true,
+        builder: (_) => PastDateProgressEditor(
+          habit: widget.habit,
+          date: selectedDate,
+          log: currentLog,
+        ),
+      );
+      if (change != null && context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: const Text('Past progress updated'),
+            action: SnackBarAction(
+              label: 'Undo',
+              onPressed: () => _undoPastDateChange(selectedDate, change),
+            ),
+          ),
+        );
+      }
       return;
     }
 
@@ -177,6 +241,19 @@ class _HabitCardState extends ConsumerState<HabitCard> {
     final typeText = _formatHabitType(widget.habit.habitType);
 
     final asyncTodayLogs = ref.watch(todayLogsStreamProvider);
+    final asyncScheduleStatus =
+        ref.watch(scheduleStatusProvider(widget.habit.id));
+    final scheduleStatus = asyncScheduleStatus.valueOrNull;
+    final scheduleText = switch (widget.habit.scheduleType) {
+      'selected_weekdays' => 'Selected days',
+      'weekly_target' => '${widget.habit.scheduleTargetCount} / week',
+      'monthly_target' => '${widget.habit.scheduleTargetCount} / month',
+      'every_n_days' => 'Every ${widget.habit.scheduleIntervalDays} days',
+      _ => 'Daily',
+    };
+    final scheduleProgress = scheduleStatus == null
+        ? null
+        : '${scheduleStatus['completedCount'] ?? 0}/${scheduleStatus['targetCount'] ?? 1} - ${scheduleStatus['periodStatus'] ?? 'inProgress'}';
     final logs = asyncTodayLogs.valueOrNull ?? [];
     HabitLog? currentLog;
     for (final l in logs) {
@@ -204,7 +281,8 @@ class _HabitCardState extends ConsumerState<HabitCard> {
     final currentValue = currentLog?.currentValue ?? 0;
     final isCompleted = currentLog?.status == HabitLogStatus.completed ||
         (timerState?.status == TimerCountdownStatus.completed);
-    final targetText = _formatTargetValue(widget.habit, currentValue, timerState);
+    final targetText =
+        _formatTargetValue(widget.habit, currentValue, timerState);
 
     return Semantics(
       label:
@@ -261,7 +339,8 @@ class _HabitCardState extends ConsumerState<HabitCard> {
                           decoration:
                               isCompleted ? TextDecoration.lineThrough : null,
                           color: isCompleted
-                              ? theme.colorScheme.onSurface.withValues(alpha: 0.6)
+                              ? theme.colorScheme.onSurface
+                                  .withValues(alpha: 0.6)
                               : theme.colorScheme.onSurface,
                         ),
                         maxLines: 1,
@@ -290,18 +369,37 @@ class _HabitCardState extends ConsumerState<HabitCard> {
                             isProtected: isProtected,
                           ),
                           _MetaBadge(
-                            label: frequencyText,
+                            label: scheduleText,
                             backgroundColor:
                                 theme.colorScheme.secondaryContainer,
                             foregroundColor:
                                 theme.colorScheme.onSecondaryContainer,
                           ),
+                          if (scheduleProgress != null)
+                            _MetaBadge(
+                              label: scheduleProgress,
+                              backgroundColor:
+                                  theme.colorScheme.tertiaryContainer,
+                              foregroundColor:
+                                  theme.colorScheme.onTertiaryContainer,
+                            ),
+                          if (asyncScheduleStatus.isLoading)
+                            Text(
+                              'Loading schedule status',
+                              style: theme.textTheme.labelSmall,
+                            ),
+                          if (asyncScheduleStatus.hasError)
+                            TextButton(
+                              onPressed: () => ref.invalidate(
+                                scheduleStatusProvider(widget.habit.id),
+                              ),
+                              child: const Text('Schedule unavailable - Retry'),
+                            ),
                           _MetaBadge(
                             label: typeText,
                             backgroundColor:
                                 theme.colorScheme.surfaceContainerHigh,
-                            foregroundColor:
-                                theme.colorScheme.onSurfaceVariant,
+                            foregroundColor: theme.colorScheme.onSurfaceVariant,
                           ),
                           if (targetText != null)
                             _MetaBadge(
@@ -323,7 +421,13 @@ class _HabitCardState extends ConsumerState<HabitCard> {
                   isLoading: _isLoading,
                   accentColor: accentColor,
                   onToggle: () {
-                    if (widget.habit.habitType == HabitType.boolean) {
+                    final selectedDate =
+                        ref.read(selectedDashboardDateProvider);
+                    final now = DateTime.now();
+                    final today = DateTime(now.year, now.month, now.day);
+                    if (selectedDate.isBefore(today)) {
+                      _onCardTapped(context, currentLog);
+                    } else if (widget.habit.habitType == HabitType.boolean) {
                       _toggleBooleanCompletion(isCompleted);
                     } else {
                       _onCardTapped(context, currentLog);
@@ -338,7 +442,6 @@ class _HabitCardState extends ConsumerState<HabitCard> {
     );
   }
 }
-
 
 class _CompletionToggle extends StatelessWidget {
   final Habit habit;
