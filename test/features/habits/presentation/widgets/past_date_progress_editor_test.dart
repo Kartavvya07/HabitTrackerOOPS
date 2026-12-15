@@ -20,8 +20,8 @@ void main() {
       ),
     ));
 
-    expect(
-        find.text('Edit progress for local date: 2026-02-03'), findsOneWidget);
+    expect(find.text('Read'), findsOneWidget);
+    expect(find.text('2026-02-03'), findsOneWidget);
     await tester.enterText(find.byType(TextField), '-1');
     await tester.tap(find.text('Save'));
     await tester.pump();

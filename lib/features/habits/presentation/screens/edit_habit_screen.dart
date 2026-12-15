@@ -261,6 +261,10 @@ class _EditHabitScreenState extends ConsumerState<EditHabitScreen> {
                 reminderTime: state.reminderTime,
                 onEnabledChanged: notifier.updateReminderEnabled,
                 onTimeChanged: notifier.updateReminderTime,
+                alarmEnabled: state.alarmEnabled,
+                alarmSoundUri: state.alarmSoundUri,
+                onAlarmEnabledChanged: notifier.updateAlarmEnabled,
+                onAlarmSoundChanged: notifier.updateAlarmSound,
               ),
               const SizedBox(height: 20),
               ColorSelector(

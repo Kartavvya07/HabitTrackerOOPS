@@ -30,7 +30,8 @@ public class AppDatabaseMigrationTest {
 
         AppDatabase migrated = Room.databaseBuilder(context, AppDatabase.class, name)
                 .allowMainThreadQueries()
-                .addMigrations(AppDatabase.MIGRATION_1_2)
+                .addMigrations(AppDatabase.MIGRATION_1_2, AppDatabase.MIGRATION_2_3,
+                        AppDatabase.MIGRATION_3_4)
                 .build();
         try {
             HabitEntity daily = migrated.habitDao().getHabitById("v1-daily");
@@ -39,6 +40,8 @@ public class AppDatabaseMigrationTest {
             assertNotNull(daily);
             assertNotNull(weekly);
             assertNotNull(archived);
+            org.junit.Assert.assertFalse(daily.alarmEnabled);
+            org.junit.Assert.assertNull(daily.alarmSoundUri);
             assertEquals(3, migrated.habitDao().getAllHabits().size());
             HabitScheduleEntity dailySchedule = migrated.habitScheduleDao()
                     .getForDate("v1-daily", daily.startDateEpochDay);

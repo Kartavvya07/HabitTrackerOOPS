@@ -27,12 +27,18 @@ mixin _$Habit {
   HabitColor get color => throw _privateConstructorUsedError;
   HabitFrequency get frequency => throw _privateConstructorUsedError;
   HabitType get habitType => throw _privateConstructorUsedError;
+  HabitMode get mode => throw _privateConstructorUsedError;
+  String get customUnit => throw _privateConstructorUsedError;
+  int get amountPerTap => throw _privateConstructorUsedError;
+  bool get hasDailyGoal => throw _privateConstructorUsedError;
   int get targetCount => throw _privateConstructorUsedError;
   DateTime get createdAt => throw _privateConstructorUsedError;
   DateTime get updatedAt => throw _privateConstructorUsedError;
   bool get isArchived => throw _privateConstructorUsedError;
   String? get reminderTime => throw _privateConstructorUsedError;
   bool get isReminderEnabled => throw _privateConstructorUsedError;
+  bool get alarmEnabled => throw _privateConstructorUsedError;
+  String? get alarmSoundUri => throw _privateConstructorUsedError;
   String get scheduleType => throw _privateConstructorUsedError;
   int get scheduleTargetCount => throw _privateConstructorUsedError;
   int get scheduleIntervalDays => throw _privateConstructorUsedError;
@@ -61,12 +67,18 @@ abstract class $HabitCopyWith<$Res> {
       HabitColor color,
       HabitFrequency frequency,
       HabitType habitType,
+      HabitMode mode,
+      String customUnit,
+      int amountPerTap,
+      bool hasDailyGoal,
       int targetCount,
       DateTime createdAt,
       DateTime updatedAt,
       bool isArchived,
       String? reminderTime,
       bool isReminderEnabled,
+      bool alarmEnabled,
+      String? alarmSoundUri,
       String scheduleType,
       int scheduleTargetCount,
       int scheduleIntervalDays,
@@ -96,12 +108,18 @@ class _$HabitCopyWithImpl<$Res, $Val extends Habit>
     Object? color = null,
     Object? frequency = null,
     Object? habitType = null,
+    Object? mode = null,
+    Object? customUnit = null,
+    Object? amountPerTap = null,
+    Object? hasDailyGoal = null,
     Object? targetCount = null,
     Object? createdAt = null,
     Object? updatedAt = null,
     Object? isArchived = null,
     Object? reminderTime = freezed,
     Object? isReminderEnabled = null,
+    Object? alarmEnabled = null,
+    Object? alarmSoundUri = freezed,
     Object? scheduleType = null,
     Object? scheduleTargetCount = null,
     Object? scheduleIntervalDays = null,
@@ -137,6 +155,22 @@ class _$HabitCopyWithImpl<$Res, $Val extends Habit>
           ? _value.habitType
           : habitType // ignore: cast_nullable_to_non_nullable
               as HabitType,
+      mode: null == mode
+          ? _value.mode
+          : mode // ignore: cast_nullable_to_non_nullable
+              as HabitMode,
+      customUnit: null == customUnit
+          ? _value.customUnit
+          : customUnit // ignore: cast_nullable_to_non_nullable
+              as String,
+      amountPerTap: null == amountPerTap
+          ? _value.amountPerTap
+          : amountPerTap // ignore: cast_nullable_to_non_nullable
+              as int,
+      hasDailyGoal: null == hasDailyGoal
+          ? _value.hasDailyGoal
+          : hasDailyGoal // ignore: cast_nullable_to_non_nullable
+              as bool,
       targetCount: null == targetCount
           ? _value.targetCount
           : targetCount // ignore: cast_nullable_to_non_nullable
@@ -161,6 +195,14 @@ class _$HabitCopyWithImpl<$Res, $Val extends Habit>
           ? _value.isReminderEnabled
           : isReminderEnabled // ignore: cast_nullable_to_non_nullable
               as bool,
+      alarmEnabled: null == alarmEnabled
+          ? _value.alarmEnabled
+          : alarmEnabled // ignore: cast_nullable_to_non_nullable
+              as bool,
+      alarmSoundUri: freezed == alarmSoundUri
+          ? _value.alarmSoundUri
+          : alarmSoundUri // ignore: cast_nullable_to_non_nullable
+              as String?,
       scheduleType: null == scheduleType
           ? _value.scheduleType
           : scheduleType // ignore: cast_nullable_to_non_nullable
@@ -200,12 +242,18 @@ abstract class _$$HabitImplCopyWith<$Res> implements $HabitCopyWith<$Res> {
       HabitColor color,
       HabitFrequency frequency,
       HabitType habitType,
+      HabitMode mode,
+      String customUnit,
+      int amountPerTap,
+      bool hasDailyGoal,
       int targetCount,
       DateTime createdAt,
       DateTime updatedAt,
       bool isArchived,
       String? reminderTime,
       bool isReminderEnabled,
+      bool alarmEnabled,
+      String? alarmSoundUri,
       String scheduleType,
       int scheduleTargetCount,
       int scheduleIntervalDays,
@@ -233,12 +281,18 @@ class __$$HabitImplCopyWithImpl<$Res>
     Object? color = null,
     Object? frequency = null,
     Object? habitType = null,
+    Object? mode = null,
+    Object? customUnit = null,
+    Object? amountPerTap = null,
+    Object? hasDailyGoal = null,
     Object? targetCount = null,
     Object? createdAt = null,
     Object? updatedAt = null,
     Object? isArchived = null,
     Object? reminderTime = freezed,
     Object? isReminderEnabled = null,
+    Object? alarmEnabled = null,
+    Object? alarmSoundUri = freezed,
     Object? scheduleType = null,
     Object? scheduleTargetCount = null,
     Object? scheduleIntervalDays = null,
@@ -274,6 +328,22 @@ class __$$HabitImplCopyWithImpl<$Res>
           ? _value.habitType
           : habitType // ignore: cast_nullable_to_non_nullable
               as HabitType,
+      mode: null == mode
+          ? _value.mode
+          : mode // ignore: cast_nullable_to_non_nullable
+              as HabitMode,
+      customUnit: null == customUnit
+          ? _value.customUnit
+          : customUnit // ignore: cast_nullable_to_non_nullable
+              as String,
+      amountPerTap: null == amountPerTap
+          ? _value.amountPerTap
+          : amountPerTap // ignore: cast_nullable_to_non_nullable
+              as int,
+      hasDailyGoal: null == hasDailyGoal
+          ? _value.hasDailyGoal
+          : hasDailyGoal // ignore: cast_nullable_to_non_nullable
+              as bool,
       targetCount: null == targetCount
           ? _value.targetCount
           : targetCount // ignore: cast_nullable_to_non_nullable
@@ -298,6 +368,14 @@ class __$$HabitImplCopyWithImpl<$Res>
           ? _value.isReminderEnabled
           : isReminderEnabled // ignore: cast_nullable_to_non_nullable
               as bool,
+      alarmEnabled: null == alarmEnabled
+          ? _value.alarmEnabled
+          : alarmEnabled // ignore: cast_nullable_to_non_nullable
+              as bool,
+      alarmSoundUri: freezed == alarmSoundUri
+          ? _value.alarmSoundUri
+          : alarmSoundUri // ignore: cast_nullable_to_non_nullable
+              as String?,
       scheduleType: null == scheduleType
           ? _value.scheduleType
           : scheduleType // ignore: cast_nullable_to_non_nullable
@@ -333,12 +411,18 @@ class _$HabitImpl implements _Habit {
       this.color = HabitColor.blue,
       this.frequency = HabitFrequency.daily,
       this.habitType = HabitType.boolean,
+      this.mode = HabitMode.normal,
+      this.customUnit = '',
+      this.amountPerTap = 1,
+      this.hasDailyGoal = true,
       this.targetCount = 1,
       required this.createdAt,
       required this.updatedAt,
       this.isArchived = false,
       this.reminderTime,
       this.isReminderEnabled = false,
+      this.alarmEnabled = false,
+      this.alarmSoundUri,
       this.scheduleType = 'daily',
       this.scheduleTargetCount = 1,
       this.scheduleIntervalDays = 1,
@@ -369,6 +453,18 @@ class _$HabitImpl implements _Habit {
   final HabitType habitType;
   @override
   @JsonKey()
+  final HabitMode mode;
+  @override
+  @JsonKey()
+  final String customUnit;
+  @override
+  @JsonKey()
+  final int amountPerTap;
+  @override
+  @JsonKey()
+  final bool hasDailyGoal;
+  @override
+  @JsonKey()
   final int targetCount;
   @override
   final DateTime createdAt;
@@ -382,6 +478,11 @@ class _$HabitImpl implements _Habit {
   @override
   @JsonKey()
   final bool isReminderEnabled;
+  @override
+  @JsonKey()
+  final bool alarmEnabled;
+  @override
+  final String? alarmSoundUri;
   @override
   @JsonKey()
   final String scheduleType;
@@ -399,7 +500,7 @@ class _$HabitImpl implements _Habit {
 
   @override
   String toString() {
-    return 'Habit(id: $id, title: $title, description: $description, icon: $icon, color: $color, frequency: $frequency, habitType: $habitType, targetCount: $targetCount, createdAt: $createdAt, updatedAt: $updatedAt, isArchived: $isArchived, reminderTime: $reminderTime, isReminderEnabled: $isReminderEnabled, scheduleType: $scheduleType, scheduleTargetCount: $scheduleTargetCount, scheduleIntervalDays: $scheduleIntervalDays, scheduleWeekdaysMask: $scheduleWeekdaysMask, scheduleEffectiveFromEpochDay: $scheduleEffectiveFromEpochDay)';
+    return 'Habit(id: $id, title: $title, description: $description, icon: $icon, color: $color, frequency: $frequency, habitType: $habitType, mode: $mode, customUnit: $customUnit, amountPerTap: $amountPerTap, hasDailyGoal: $hasDailyGoal, targetCount: $targetCount, createdAt: $createdAt, updatedAt: $updatedAt, isArchived: $isArchived, reminderTime: $reminderTime, isReminderEnabled: $isReminderEnabled, alarmEnabled: $alarmEnabled, alarmSoundUri: $alarmSoundUri, scheduleType: $scheduleType, scheduleTargetCount: $scheduleTargetCount, scheduleIntervalDays: $scheduleIntervalDays, scheduleWeekdaysMask: $scheduleWeekdaysMask, scheduleEffectiveFromEpochDay: $scheduleEffectiveFromEpochDay)';
   }
 
   @override
@@ -417,6 +518,13 @@ class _$HabitImpl implements _Habit {
                 other.frequency == frequency) &&
             (identical(other.habitType, habitType) ||
                 other.habitType == habitType) &&
+            (identical(other.mode, mode) || other.mode == mode) &&
+            (identical(other.customUnit, customUnit) ||
+                other.customUnit == customUnit) &&
+            (identical(other.amountPerTap, amountPerTap) ||
+                other.amountPerTap == amountPerTap) &&
+            (identical(other.hasDailyGoal, hasDailyGoal) ||
+                other.hasDailyGoal == hasDailyGoal) &&
             (identical(other.targetCount, targetCount) ||
                 other.targetCount == targetCount) &&
             (identical(other.createdAt, createdAt) ||
@@ -429,6 +537,10 @@ class _$HabitImpl implements _Habit {
                 other.reminderTime == reminderTime) &&
             (identical(other.isReminderEnabled, isReminderEnabled) ||
                 other.isReminderEnabled == isReminderEnabled) &&
+            (identical(other.alarmEnabled, alarmEnabled) ||
+                other.alarmEnabled == alarmEnabled) &&
+            (identical(other.alarmSoundUri, alarmSoundUri) ||
+                other.alarmSoundUri == alarmSoundUri) &&
             (identical(other.scheduleType, scheduleType) ||
                 other.scheduleType == scheduleType) &&
             (identical(other.scheduleTargetCount, scheduleTargetCount) ||
@@ -445,26 +557,33 @@ class _$HabitImpl implements _Habit {
 
   @JsonKey(includeFromJson: false, includeToJson: false)
   @override
-  int get hashCode => Object.hash(
-      runtimeType,
-      id,
-      title,
-      description,
-      icon,
-      color,
-      frequency,
-      habitType,
-      targetCount,
-      createdAt,
-      updatedAt,
-      isArchived,
-      reminderTime,
-      isReminderEnabled,
-      scheduleType,
-      scheduleTargetCount,
-      scheduleIntervalDays,
-      scheduleWeekdaysMask,
-      scheduleEffectiveFromEpochDay);
+  int get hashCode => Object.hashAll([
+        runtimeType,
+        id,
+        title,
+        description,
+        icon,
+        color,
+        frequency,
+        habitType,
+        mode,
+        customUnit,
+        amountPerTap,
+        hasDailyGoal,
+        targetCount,
+        createdAt,
+        updatedAt,
+        isArchived,
+        reminderTime,
+        isReminderEnabled,
+        alarmEnabled,
+        alarmSoundUri,
+        scheduleType,
+        scheduleTargetCount,
+        scheduleIntervalDays,
+        scheduleWeekdaysMask,
+        scheduleEffectiveFromEpochDay
+      ]);
 
   /// Create a copy of Habit
   /// with the given fields replaced by the non-null parameter values.
@@ -491,12 +610,18 @@ abstract class _Habit implements Habit {
       final HabitColor color,
       final HabitFrequency frequency,
       final HabitType habitType,
+      final HabitMode mode,
+      final String customUnit,
+      final int amountPerTap,
+      final bool hasDailyGoal,
       final int targetCount,
       required final DateTime createdAt,
       required final DateTime updatedAt,
       final bool isArchived,
       final String? reminderTime,
       final bool isReminderEnabled,
+      final bool alarmEnabled,
+      final String? alarmSoundUri,
       final String scheduleType,
       final int scheduleTargetCount,
       final int scheduleIntervalDays,
@@ -520,6 +645,14 @@ abstract class _Habit implements Habit {
   @override
   HabitType get habitType;
   @override
+  HabitMode get mode;
+  @override
+  String get customUnit;
+  @override
+  int get amountPerTap;
+  @override
+  bool get hasDailyGoal;
+  @override
   int get targetCount;
   @override
   DateTime get createdAt;
@@ -531,6 +664,10 @@ abstract class _Habit implements Habit {
   String? get reminderTime;
   @override
   bool get isReminderEnabled;
+  @override
+  bool get alarmEnabled;
+  @override
+  String? get alarmSoundUri;
   @override
   String get scheduleType;
   @override

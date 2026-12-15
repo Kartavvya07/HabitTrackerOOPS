@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../../core/bridge/backend_channel.dart';
 import '../../../../core/notifications/notification_provider.dart';
 import '../providers/vacation_mode_provider.dart';
 import '../widgets/battery_optimization_dialog.dart';
+import 'mysql_screen.dart';
 
 /// App Settings screen incorporating Vacation Mode, Notifications & Updates management.
 class SettingsScreen extends ConsumerWidget {
@@ -57,6 +59,19 @@ class SettingsScreen extends ConsumerWidget {
                     ),
                   ),
                   const SizedBox(height: 16),
+                  ListTile(
+                    leading: const Icon(Icons.sync),
+                    title: const Text('MySQL sync'),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () => Navigator.push(context,
+                        MaterialPageRoute(builder: (_) => const MySqlScreen())),
+                  ),
+                  ListTile(
+                    leading: const Icon(Icons.landscape_outlined),
+                    title: const Text('Welcome guide'),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () => context.push('/welcome'),
+                  ),
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                     child: Text(

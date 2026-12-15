@@ -5,6 +5,8 @@ import android.app.Activity;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.net.Uri;
+import android.media.RingtoneManager;
+import android.provider.Settings;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
@@ -18,8 +20,10 @@ import com.habittracker.app.bridge.HabitChannelHandler;
 import com.habittracker.app.data.db.AppDatabase;
 import com.habittracker.app.data.db.HabitRepository;
 import com.habittracker.app.data.db.LegacyDriftImporter;
+import com.habittracker.app.data.db.MySqlSync;
 import com.habittracker.app.data.db.SettingsRepository;
 import com.habittracker.app.domain.BackupManager;
+import com.habittracker.app.reminders.AlarmRingService;
 import com.habittracker.app.reminders.ReminderScheduler;
 
 import java.io.ByteArrayOutputStream;
@@ -39,6 +43,7 @@ public class MainActivity extends FlutterActivity {
     private static final int REQUEST_POST_NOTIFICATIONS = 1001;
     private static final int REQUEST_CREATE_BACKUP = 1002;
     private static final int REQUEST_OPEN_BACKUP = 1003;
+    private static final int REQUEST_ALARM_SOUND = 1004;
 
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private HabitChannelHandler channelHandler;
@@ -49,7 +54,24 @@ public class MainActivity extends FlutterActivity {
     @Nullable
     private MethodChannel.Result pendingBackupResult;
     @Nullable
+    private MethodChannel.Result pendingAlarmSoundResult;
+    @Nullable
     private String pendingExportJson;
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (channelHandler != null) {
+            channelHandler.onTableChanged("logs");
+            MySqlSync.get(this).schedule(2);
+        }
+    }
+
+    @Override
+    protected void onDestroy() {
+        MySqlSync.get(this).setRefresh(null);
+        super.onDestroy();
+    }
 
     @Override
     public void configureFlutterEngine(@NonNull FlutterEngine flutterEngine) {
@@ -68,6 +90,12 @@ public class MainActivity extends FlutterActivity {
                 this::requestNotificationPermission
         );
         channelHandler.setAppContext(getApplicationContext());
+        MySqlSync sync = MySqlSync.get(this);
+        sync.setRefresh(() -> {
+            channelHandler.onTableChanged("habits");
+            channelHandler.onTableChanged("logs");
+            channelHandler.onTableChanged("schedules");
+        });
         channelHandler.setBackupFileLauncher(new HabitChannelHandler.BackupFileLauncher() {
             @Override
             public void exportBackupToFile(
@@ -86,7 +114,40 @@ public class MainActivity extends FlutterActivity {
         new MethodChannel(
                 flutterEngine.getDartExecutor().getBinaryMessenger(),
                 HabitChannelHandler.METHOD_CHANNEL
-        ).setMethodCallHandler(channelHandler);
+        ).setMethodCallHandler((call, result) -> {
+            switch (call.method) {
+                case "mysqlStatus":
+                    result.success(sync.status());
+                    break;
+                case "mysqlSync":
+                    sync.run(call.argument("url"), call.argument("key"), result::success);
+                    break;
+                case "pickHabitAlarmSound":
+                    pickAlarmSound(call.argument("uri"), result);
+                    break;
+                case "habitAlarmSoundName": {
+                    String uri = call.argument("uri");
+                    result.success(alarmSoundName(AlarmRingService.soundUri(uri)));
+                    break;
+                }
+                case "canScheduleHabitAlarm":
+                    result.success(reminderScheduler.canScheduleExactAlarms());
+                    break;
+                case "openHabitAlarmSettings":
+                    try {
+                        if (Build.VERSION.SDK_INT >= 31 && !reminderScheduler.canScheduleExactAlarms()) {
+                            startActivity(new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
+                                    Uri.fromParts("package", getPackageName(), null)));
+                        }
+                        result.success(null);
+                    } catch (RuntimeException error) {
+                        result.error("ALARM_SETTINGS", "Could not open alarm settings", null);
+                    }
+                    break;
+                default:
+                    channelHandler.onMethodCall(call, result);
+            }
+        });
 
         new EventChannel(
                 flutterEngine.getDartExecutor().getBinaryMessenger(),
@@ -104,6 +165,40 @@ public class MainActivity extends FlutterActivity {
             }
             reminderScheduler.reconcileReminders(habitRepository, settingsRepository);
         });
+    }
+
+    private void pickAlarmSound(@Nullable String current, MethodChannel.Result result) {
+        if (pendingAlarmSoundResult != null) {
+            result.error("BUSY", "The sound picker is already open", null);
+            return;
+        }
+        Uri existing = AlarmRingService.soundUri(current);
+        if (existing == null) existing = Settings.System.DEFAULT_ALARM_ALERT_URI;
+        Intent picker = new Intent(RingtoneManager.ACTION_RINGTONE_PICKER)
+                .putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE, RingtoneManager.TYPE_ALARM)
+                .putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_DEFAULT, true)
+                .putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT, false)
+                .putExtra(RingtoneManager.EXTRA_RINGTONE_DEFAULT_URI, Settings.System.DEFAULT_ALARM_ALERT_URI)
+                .putExtra(RingtoneManager.EXTRA_RINGTONE_EXISTING_URI, existing);
+        try {
+            pendingAlarmSoundResult = result;
+            startActivityForResult(picker, REQUEST_ALARM_SOUND);
+        } catch (RuntimeException error) {
+            pendingAlarmSoundResult = null;
+            result.error("SOUND_PICKER", "The Android alarm sound picker is unavailable", null);
+        }
+    }
+
+    private String alarmSoundName(@Nullable Uri sound) {
+        if (sound == null || Settings.System.DEFAULT_ALARM_ALERT_URI.equals(sound)) {
+            return "Device default";
+        }
+        try {
+            var ringtone = RingtoneManager.getRingtone(this, sound);
+            return ringtone == null ? "Device default" : ringtone.getTitle(this);
+        } catch (RuntimeException unavailable) {
+            return "Device default";
+        }
     }
 
     private void launchCreateBackupPicker(
@@ -143,6 +238,23 @@ public class MainActivity extends FlutterActivity {
     @Override
     protected void onActivityResult(int requestCode, int resultCode, @Nullable Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
+
+        if (requestCode == REQUEST_ALARM_SOUND) {
+            var result = pendingAlarmSoundResult;
+            pendingAlarmSoundResult = null;
+            if (result != null) {
+                if (resultCode == Activity.RESULT_OK && data != null) {
+                    Uri uri = data.getParcelableExtra(RingtoneManager.EXTRA_RINGTONE_PICKED_URI);
+                    Map<String, Object> sound = new HashMap<>();
+                    sound.put("uri", uri == null ? null : uri.toString());
+                    sound.put("name", alarmSoundName(uri));
+                    result.success(sound);
+                } else {
+                    result.success(null);
+                }
+            }
+            return;
+        }
 
         if (requestCode != REQUEST_CREATE_BACKUP && requestCode != REQUEST_OPEN_BACKUP) {
             return;

@@ -138,7 +138,8 @@ public class HabitChannelHandler implements
 
     @Override
     public void onTableChanged(@NonNull String tableName) {
-        if (appContext != null && ("habits".equals(tableName) || "logs".equals(tableName))) {
+        if (appContext != null && ("habits".equals(tableName) || "logs".equals(tableName)
+                || "schedules".equals(tableName))) {
             HabitWidgetProvider.requestRefresh(appContext);
         }
         EventChannel.EventSink sink = this.eventSink;
@@ -203,6 +204,11 @@ public class HabitChannelHandler implements
     @Nullable
     private Object dispatch(@NonNull MethodCall call) {
         switch (call.method) {
+            case "isIntroComplete":
+                return settingsRepository.isIntroComplete();
+            case "completeIntro":
+                settingsRepository.completeIntro();
+                return null;
             case "createHabit": {
                 Map<String, Object> map = call.argument("habit");
                 if (map == null) throw new IllegalArgumentException("Missing habit");

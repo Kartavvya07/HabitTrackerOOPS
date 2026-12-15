@@ -102,7 +102,7 @@ class _PastDateProgressEditorState extends State<PastDateProgressEditor> {
         ],
       ),
     );
-    if (confirmed != true) return;
+    if (confirmed != true || !mounted) return;
     setState(() => _saving = true);
     try {
       await BackendChannel.instance.invoke<void>('deleteProgressForDate', {
@@ -128,62 +128,76 @@ class _PastDateProgressEditorState extends State<PastDateProgressEditor> {
   Widget build(BuildContext context) {
     final dateLabel =
         '${widget.date.year}-${widget.date.month.toString().padLeft(2, '0')}-${widget.date.day.toString().padLeft(2, '0')}';
+    final keyboardInset = MediaQuery.viewInsetsOf(context).bottom;
     return Padding(
-      padding: EdgeInsets.fromLTRB(
-          20, 20, 20, 20 + MediaQuery.viewInsetsOf(context).bottom),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text('Edit progress for local date: $dateLabel',
-              style: Theme.of(context).textTheme.titleLarge),
-          const SizedBox(height: 16),
-          TextField(
-            controller: _valueController,
-            keyboardType: TextInputType.number,
-            decoration: InputDecoration(
-              labelText: widget.habit.habitType == HabitType.timer
-                  ? 'Seconds'
-                  : 'Progress value',
-              border: const OutlineInputBorder(),
-            ),
-          ),
-          const SizedBox(height: 12),
-          DropdownButtonFormField<HabitLogStatus>(
-            initialValue: _status,
-            decoration: const InputDecoration(
-                labelText: 'Status', border: OutlineInputBorder()),
-            items: const [
-              DropdownMenuItem(
-                  value: HabitLogStatus.completed, child: Text('Completed')),
-              DropdownMenuItem(
-                  value: HabitLogStatus.inProgress, child: Text('In progress')),
-              DropdownMenuItem(
-                  value: HabitLogStatus.failed, child: Text('Not completed')),
-            ],
-            onChanged: _saving
-                ? null
-                : (value) {
-                    if (value != null) setState(() => _status = value);
-                  },
-          ),
-          const SizedBox(height: 16),
-          Row(
+      padding: EdgeInsets.only(bottom: keyboardInset),
+      child: SafeArea(
+        top: false,
+        child: SingleChildScrollView(
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              if (widget.log != null)
-                TextButton(
-                    onPressed: _saving ? null : _delete,
-                    child: const Text('Remove entry')),
-              const Spacer(),
-              TextButton(
-                  onPressed: _saving ? null : () => Navigator.pop(context),
-                  child: const Text('Cancel')),
-              const SizedBox(width: 8),
-              FilledButton(
-                  onPressed: _saving ? null : _save, child: const Text('Save')),
+              Text(widget.habit.title,
+                  style: Theme.of(context).textTheme.titleLarge),
+              Text(dateLabel, style: Theme.of(context).textTheme.bodyMedium),
+              const SizedBox(height: 16),
+              TextField(
+                controller: _valueController,
+                keyboardType: TextInputType.number,
+                decoration: InputDecoration(
+                  labelText: widget.habit.habitType == HabitType.timer
+                      ? 'Seconds'
+                      : 'Progress value',
+                  border: const OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 12),
+              DropdownButtonFormField<HabitLogStatus>(
+                initialValue: _status,
+                decoration: const InputDecoration(
+                    labelText: 'Status', border: OutlineInputBorder()),
+                items: const [
+                  DropdownMenuItem(
+                      value: HabitLogStatus.completed,
+                      child: Text('Completed')),
+                  DropdownMenuItem(
+                      value: HabitLogStatus.inProgress,
+                      child: Text('In progress')),
+                  DropdownMenuItem(
+                      value: HabitLogStatus.failed,
+                      child: Text('Not completed')),
+                  DropdownMenuItem(
+                      value: HabitLogStatus.skipped, child: Text('Skipped')),
+                ],
+                onChanged: _saving
+                    ? null
+                    : (value) {
+                        if (value != null) setState(() => _status = value);
+                      },
+              ),
+              const SizedBox(height: 16),
+              OverflowBar(
+                alignment: MainAxisAlignment.end,
+                spacing: 8,
+                children: [
+                  if (widget.log != null)
+                    TextButton(
+                        onPressed: _saving ? null : _delete,
+                        child: const Text('Remove entry')),
+                  TextButton(
+                      onPressed: _saving ? null : () => Navigator.pop(context),
+                      child: const Text('Cancel')),
+                  FilledButton(
+                      onPressed: _saving ? null : _save,
+                      child: const Text('Save')),
+                ],
+              ),
             ],
           ),
-        ],
+        ),
       ),
     );
   }

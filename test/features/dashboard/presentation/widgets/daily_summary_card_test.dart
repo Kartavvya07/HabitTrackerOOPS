@@ -48,8 +48,8 @@ void main() {
 
       await tester.pumpAndSettle();
 
-      expect(find.text('Today\'s Overview'), findsOneWidget);
-      expect(find.text('2 of 4 habits completed'), findsOneWidget);
+      expect(find.text("Today's progress"), findsOneWidget);
+      expect(find.text('2 of 4 habits done'), findsOneWidget);
       expect(find.text('50%'), findsOneWidget);
 
       container.dispose();
@@ -88,7 +88,7 @@ void main() {
 
       await tester.pumpAndSettle();
 
-      expect(find.text('🎉 All habits completed today!'), findsOneWidget);
+      expect(find.text('Everything scheduled is done'), findsOneWidget);
 
       container.dispose();
     });

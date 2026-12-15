@@ -15,6 +15,7 @@ final scheduleStatusProvider =
     FutureProvider.family<Map<Object?, Object?>?, String>(
   (ref, habitId) async {
     final date = ref.watch(selectedDashboardDateProvider);
+    ref.watch(todayLogsStreamProvider);
     return BackendChannel.instance.invoke<Map<Object?, Object?>>(
       'getScheduleStatus',
       {

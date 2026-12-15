@@ -4,6 +4,7 @@ import '../../../settings/presentation/providers/vacation_mode_provider.dart';
 import '../../domain/entities/habit_log.dart';
 import '../../domain/entities/streak_info.dart';
 import 'habit_providers.dart';
+import 'habit_completion_provider.dart';
 import 'use_case_providers.dart';
 
 /// Stream provider for logs belonging to a specific habit.
@@ -20,10 +21,11 @@ final streakProvider =
     StreamProvider.family<StreakInfo, String>((ref, habitId) async* {
   ref.watch(habitLogsStreamProvider(habitId));
   final isVacationModeActive = ref.watch(vacationModeProvider);
+  final date = ref.watch(selectedDashboardDateProvider);
   final useCase = ref.watch(calculateStreakUseCaseProvider);
   yield await useCase.execute(
     habitId: habitId,
+    referenceDate: date,
     isVacationModeActive: isVacationModeActive,
   );
 });
-

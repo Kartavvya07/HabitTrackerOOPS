@@ -175,13 +175,31 @@ void main() {
       expect(find.text('Create New Habit'), findsOneWidget);
       expect(find.text('Habit Title'), findsOneWidget);
       expect(find.text('Description (Optional)'), findsOneWidget);
+      expect(find.text('Icon'), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.text('Color'),
+        120,
+        scrollable: find
+            .descendant(
+              of: find.byType(ListView),
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      );
+      expect(find.text('Color'), findsOneWidget);
+      await tester.ensureVisible(find.byType(TextField).first);
+      await tester.enterText(find.byType(TextField).first, 'Morning Run');
+      await tester.tap(find.text('Continue'));
+      await tester.pumpAndSettle();
       expect(find.text('Schedule'), findsOneWidget);
       expect(find.text('Every day'), findsOneWidget);
-      expect(find.text('Habit Type'), findsOneWidget);
-      expect(find.text('Color'), findsOneWidget);
-      expect(find.text('Icon'), findsOneWidget);
+      expect(find.text('Normal'), findsOneWidget);
+      expect(find.text('Avoid'), findsOneWidget);
+      expect(find.text('Custom'), findsOneWidget);
+      await tester.tap(find.text('Continue'));
+      await tester.pumpAndSettle();
+      expect(find.text('Habit Reminder'), findsOneWidget);
       expect(find.text('Save Habit'), findsOneWidget);
-      expect(find.text('Cancel'), findsOneWidget);
     });
 
     testWidgets('displays validation error when saving empty title',
@@ -197,11 +215,10 @@ void main() {
         ),
       );
 
-      await tester.ensureVisible(find.text('Save Habit'));
-      await tester.tap(find.text('Save Habit'));
+      await tester.tap(find.text('Continue'));
       await tester.pumpAndSettle();
 
-      expect(find.text('Title cannot be empty'), findsOneWidget);
+      expect(find.text('Enter a habit name'), findsOneWidget);
       expect(fakeRepository.savedHabits, isEmpty);
     });
 
@@ -234,7 +251,10 @@ void main() {
       await tester.enterText(find.byType(TextField).at(0), 'Morning Run');
       await tester.enterText(find.byType(TextField).at(1), '5km run in park');
 
-      await tester.ensureVisible(find.text('Save Habit'));
+      await tester.tap(find.text('Continue'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Continue'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Save Habit'));
       await tester.pumpAndSettle();
 

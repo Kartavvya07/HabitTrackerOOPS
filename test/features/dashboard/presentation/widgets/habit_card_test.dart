@@ -8,6 +8,7 @@ import 'package:habit_tracker/features/habits/domain/entities/habit_frequency.da
 import 'package:habit_tracker/features/habits/domain/entities/habit_log.dart';
 import 'package:habit_tracker/features/habits/domain/entities/habit_type.dart';
 import 'package:habit_tracker/features/habits/presentation/providers/habit_providers.dart';
+import 'package:habit_tracker/features/habits/presentation/providers/habit_completion_provider.dart';
 import 'package:habit_tracker/features/habits/presentation/widgets/numeric_progress_bottom_sheet.dart';
 import 'package:habit_tracker/features/habits/presentation/widgets/timer_progress_bottom_sheet.dart';
 import 'package:habit_tracker/features/habits/presentation/providers/timer_countdown_notifier.dart';
@@ -46,6 +47,39 @@ void main() {
 
 
   group('HabitCard Widget Tests', () {
+    testWidgets('checkmark changes only the selected past date', (tester) async {
+      final current = DateTime.now();
+      final today = DateTime(current.year, current.month, current.day);
+      final yesterday = DateTime(current.year, current.month, current.day - 1);
+      final habit = Habit(
+        id: 'past-toggle',
+        title: 'Read',
+        createdAt: yesterday,
+        updatedAt: yesterday,
+      );
+      await repository.createHabit(habit);
+      final todayLog = HabitLog(
+        id: 'today-log',
+        habitId: habit.id,
+        targetDate: today,
+        currentValue: 1,
+      );
+      await repository.saveHabitLog(todayLog);
+      await tester.pumpWidget(buildTestableWidget(HabitCard(habit: habit)));
+      final container =
+          ProviderScope.containerOf(tester.element(find.byType(HabitCard)));
+      container.read(selectedDashboardDateProvider.notifier).state = yesterday;
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byTooltip('Mark Completed'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(BottomSheet), findsNothing);
+      expect((await repository.getLogsForDate(yesterday)).single.status,
+          HabitLogStatus.completed);
+      expect(await repository.getLogsForDate(today), [todayLog]);
+    });
+
     testWidgets('renders boolean habit card correctly', (tester) async {
       final habit = Habit(
         id: 'habit-1',

@@ -102,6 +102,23 @@ public class DailyCompletionCalculatorTest {
     }
 
     @Test
+    public void pastDateSummaryIncludesOnlyHabitsWithHistoryOnThatDay() {
+        repository.createHabit(habit("logged", false));
+        repository.createHabit(habit("unlogged", false));
+        LocalDate earlier = LocalDate.of(2026, 7, 26);
+        long earlierMillis = earlier.atStartOfDay(UTC).toInstant().toEpochMilli();
+        assertEquals(0, calculator.execute(repository, earlierMillis).totalHabits);
+
+        repository.saveHabitLog(new HabitLogEntity(
+                "backfill", "logged", earlierMillis, "completed", 1, false));
+
+        DailyCompletionStats stats = calculator.execute(repository, earlierMillis);
+        assertEquals(1, stats.totalHabits);
+        assertEquals(1, stats.completedHabits);
+        assertTrue(stats.isFullyCompleted);
+    }
+
+    @Test
     public void selectedWeekdaySchedulesAreExcludedFromOtherDateSummaries() {
         repository.createHabit(habit("scheduled-today", false));
         repository.createHabit(habit("scheduled-monday", false));

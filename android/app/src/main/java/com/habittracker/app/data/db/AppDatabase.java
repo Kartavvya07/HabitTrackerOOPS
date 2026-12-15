@@ -19,7 +19,7 @@ import java.time.ZoneId;
 
 @Database(
         entities = {HabitEntity.class, HabitLogEntity.class, HabitScheduleEntity.class},
-        version = 2,
+        version = 4,
         exportSchema = true
 )
 public abstract class AppDatabase extends RoomDatabase {
@@ -82,6 +82,24 @@ public abstract class AppDatabase extends RoomDatabase {
         }
     };
 
+    public static final Migration MIGRATION_2_3 = new Migration(2, 3) {
+        @Override
+        public void migrate(@NonNull SupportSQLiteDatabase db) {
+            db.execSQL("ALTER TABLE habits ADD COLUMN tracking_mode TEXT NOT NULL DEFAULT 'normal'");
+            db.execSQL("ALTER TABLE habits ADD COLUMN custom_unit TEXT NOT NULL DEFAULT ''");
+            db.execSQL("ALTER TABLE habits ADD COLUMN amount_per_tap INTEGER NOT NULL DEFAULT 1");
+            db.execSQL("ALTER TABLE habits ADD COLUMN has_daily_goal INTEGER NOT NULL DEFAULT 1");
+        }
+    };
+
+    public static final Migration MIGRATION_3_4 = new Migration(3, 4) {
+        @Override
+        public void migrate(@NonNull SupportSQLiteDatabase db) {
+            db.execSQL("ALTER TABLE habits ADD COLUMN alarm_enabled INTEGER NOT NULL DEFAULT 0");
+            db.execSQL("ALTER TABLE habits ADD COLUMN alarm_sound_uri TEXT");
+        }
+    };
+
     private static volatile AppDatabase instance;
     private static final int NUMBER_OF_THREADS = 4;
     public static final ExecutorService databaseWriteExecutor =
@@ -109,7 +127,7 @@ public abstract class AppDatabase extends RoomDatabase {
                                     db.execSQL("PRAGMA foreign_keys = ON;");
                                 }
                             })
-                            .addMigrations(MIGRATION_1_2)
+                            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
                             .build();
                 }
             }

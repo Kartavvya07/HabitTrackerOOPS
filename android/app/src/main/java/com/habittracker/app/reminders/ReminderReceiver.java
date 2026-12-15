@@ -3,6 +3,7 @@ package com.habittracker.app.reminders;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
+import androidx.core.content.ContextCompat;
 
 import com.habittracker.app.data.db.AppDatabase;
 import com.habittracker.app.data.db.HabitEntity;
@@ -30,9 +31,13 @@ public class ReminderReceiver extends BroadcastReceiver {
         if (body == null) body = "Time to complete your habit!";
 
         ReminderScheduler scheduler = new ReminderScheduler(context);
-        scheduler.showNotificationNow(notificationId, title, body, habitId);
-
-        if (habitId != null && !habitId.isEmpty()) {
+        if (habitId == null || habitId.isEmpty()
+                || !intent.getBooleanExtra(ReminderScheduler.EXTRA_MANAGED, false)) {
+            scheduler.showNotificationNow(notificationId, title, body, habitId);
+        } else {
+            final String reminderTitle = title;
+            final String reminderBody = body;
+            boolean snoozed = intent.getBooleanExtra(ReminderScheduler.EXTRA_SNOOZED, false);
             PendingResult pendingResult = goAsync();
             AppDatabase.databaseWriteExecutor.execute(() -> {
                 try {
@@ -42,7 +47,25 @@ public class ReminderReceiver extends BroadcastReceiver {
                     HabitEntity habit = repo.getHabit(habitId);
                     if (habit != null && !habit.isArchived && habit.isReminderEnabled
                             && !settings.isVacationModeEnabled()) {
-                        ZonedDateTime next = ReminderScheduler.computeNextReminderTime(
+                        boolean ringing = false;
+                        if (habit.alarmEnabled && scheduler.canScheduleExactAlarms()
+                                && scheduler.hasNotificationPermission()
+                                && intent.getBooleanExtra(ReminderScheduler.EXTRA_RING, false)) {
+                            try {
+                                ContextCompat.startForegroundService(context, new Intent(context, AlarmRingService.class)
+                                        .putExtra(ReminderScheduler.EXTRA_HABIT_ID, habit.id)
+                                        .putExtra(ReminderScheduler.EXTRA_TITLE, habit.title)
+                                        .putExtra(ReminderScheduler.EXTRA_SOUND, habit.alarmSoundUri));
+                                ringing = true;
+                            } catch (RuntimeException ignored) {
+                                // If Android rejects the foreground start, keep the reminder notification.
+                            }
+                        }
+                        if (!ringing) {
+                            scheduler.showNotificationNow(notificationId, reminderTitle,
+                                    reminderBody, habit.id);
+                        }
+                        ZonedDateTime next = snoozed ? null : ReminderScheduler.computeNextReminderTime(
                                 habit, ZonedDateTime.now().plusMinutes(1));
                         if (next != null) {
                             String nextBody = (habit.description != null && !habit.description.isEmpty())
@@ -53,7 +76,7 @@ public class ReminderReceiver extends BroadcastReceiver {
                                     habit.title,
                                     nextBody,
                                     next.toInstant().toEpochMilli(),
-                                    habit.id
+                                    habit.id, habit.alarmEnabled, false
                             );
                         }
                     }

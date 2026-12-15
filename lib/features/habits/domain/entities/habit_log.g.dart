@@ -32,4 +32,5 @@ const _$HabitLogStatusEnumMap = {
   HabitLogStatus.skipped: 'skipped',
   HabitLogStatus.failed: 'failed',
   HabitLogStatus.inProgress: 'inProgress',
+  HabitLogStatus.relapsed: 'relapsed',
 };

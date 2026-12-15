@@ -3,6 +3,7 @@ import '../../domain/entities/habit.dart';
 import '../../domain/entities/habit_color.dart';
 import '../../domain/entities/habit_frequency.dart';
 import '../../domain/entities/habit_type.dart';
+import '../../domain/entities/habit_mode.dart';
 import 'create_habit_state.dart';
 import 'edit_habit_state.dart';
 import 'use_case_providers.dart';
@@ -68,6 +69,14 @@ class EditHabitNotifier
     );
   }
 
+  void updateMode(HabitMode mode) => state = state.copyWith(mode: mode);
+  void updateCustomUnit(String value) =>
+      state = state.copyWith(customUnit: value);
+  void updateAmountPerTap(int value) =>
+      state = state.copyWith(amountPerTap: value);
+  void updateHasDailyGoal(bool value) =>
+      state = state.copyWith(hasDailyGoal: value);
+
   void updateTargetCount(int targetCount) {
     state = state.copyWith(
       targetCount: targetCount,
@@ -78,6 +87,12 @@ class EditHabitNotifier
   void updateReminderEnabled(bool enabled) {
     state = state.copyWith(isReminderEnabled: enabled);
   }
+
+  void updateAlarmEnabled(bool enabled) =>
+      state = state.copyWith(alarmEnabled: enabled);
+
+  void updateAlarmSound(String? uri) =>
+      state = state.copyWith(alarmSoundUri: () => uri);
 
   void updateReminderTime(String reminderTime) {
     state = state.copyWith(reminderTime: () => reminderTime);
@@ -115,6 +130,10 @@ class EditHabitNotifier
       scheduleError: () => scheduleErr,
     );
 
+    if (state.mode == HabitMode.custom && state.customUnit.trim().isEmpty) {
+      scheduleErr = 'Enter a unit for this custom habit';
+      state = state.copyWith(scheduleError: () => scheduleErr);
+    }
     return titleErr == null && targetCountErr == null && scheduleErr == null;
   }
 
@@ -140,12 +159,18 @@ class EditHabitNotifier
         color: state.color,
         frequency: state.frequency,
         habitType: state.habitType,
+        mode: state.mode,
+        customUnit: state.customUnit,
+        amountPerTap: state.amountPerTap,
+        hasDailyGoal: state.hasDailyGoal,
         targetCount: state.targetCount,
         createdAt: state.createdAt,
         updatedAt: now,
         isArchived: state.isArchived,
         isReminderEnabled: state.isReminderEnabled,
         reminderTime: state.reminderTime,
+        alarmEnabled: state.alarmEnabled,
+        alarmSoundUri: state.alarmSoundUri,
         scheduleType: state.scheduleType,
         scheduleTargetCount: state.scheduleTargetCount,
         scheduleIntervalDays: state.scheduleIntervalDays,

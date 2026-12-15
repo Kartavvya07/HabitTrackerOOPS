@@ -36,8 +36,14 @@ public final class ModelMapper {
         map.put("updatedAtMillis", h.updatedAtMillis);
         map.put("isArchived", h.isArchived);
         map.put("reminderTime", h.reminderTime);
+        map.put("alarmEnabled", h.alarmEnabled);
+        map.put("alarmSoundUri", h.alarmSoundUri);
         map.put("isReminderEnabled", h.isReminderEnabled);
         map.put("startDateEpochDay", h.startDateEpochDay);
+        map.put("mode", h.trackingMode);
+        map.put("customUnit", h.customUnit);
+        map.put("amountPerTap", h.amountPerTap);
+        map.put("hasDailyGoal", h.hasDailyGoal);
         return map;
     }
 
@@ -66,11 +72,18 @@ public final class ModelMapper {
         String reminderTime = nullableString(map, "reminderTime");
         boolean isReminderEnabled = optBool(map, "isReminderEnabled", false);
 
-        return new HabitEntity(
+        HabitEntity habit = new HabitEntity(
                 id, title, description, icon, color, frequency, habitType,
                 targetCount, createdAtMillis, updatedAtMillis, isArchived,
                 reminderTime, isReminderEnabled
         );
+        habit.trackingMode = optString(map, "mode", "normal");
+        habit.alarmEnabled = optBool(map, "alarmEnabled", false);
+        habit.alarmSoundUri = nullableString(map, "alarmSoundUri");
+        habit.customUnit = optString(map, "customUnit", "");
+        habit.amountPerTap = optInt(map, "amountPerTap", 1);
+        habit.hasDailyGoal = optBool(map, "hasDailyGoal", true);
+        return habit;
     }
 
     @NonNull

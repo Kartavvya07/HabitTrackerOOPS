@@ -48,14 +48,20 @@ public class DailyCompletionCalculator {
         List<HabitEntity> activeHabits = repository.getActiveHabits();
         List<HabitEntity> scheduledHabits = new ArrayList<>();
         long epochDay = date.toEpochDay();
+        List<HabitLogEntity> logs = repository.getLogsForDateRange(startMillis, endMillis, null);
+        Set<String> recordedHabits = new HashSet<>();
+        for (HabitLogEntity log : logs) recordedHabits.add(log.habitId);
         for (HabitEntity habit : activeHabits) {
+            if (recordedHabits.contains(habit.id)) {
+                scheduledHabits.add(habit);
+                continue;
+            }
             if (habit.startDateEpochDay > epochDay) continue;
             HabitScheduleEntity schedule = repository.getScheduleForDate(habit.id, epochDay);
             if (schedule == null || HabitScheduleEvaluator.isScheduled(schedule, epochDay)) {
                 scheduledHabits.add(habit);
             }
         }
-        List<HabitLogEntity> logs = repository.getLogsForDateRange(startMillis, endMillis, null);
         return calculate(scheduledHabits, logs, date);
     }
 
@@ -80,15 +86,21 @@ public class DailyCompletionCalculator {
         }
 
         Set<String> completedHabitIds = new HashSet<>();
+        Set<String> lapseHabitIds = new HashSet<>();
         for (HabitLogEntity log : logsForDate) {
             if ("completed".equals(log.status)) {
                 completedHabitIds.add(log.habitId);
             }
+            if ("relapsed".equals(log.status)) lapseHabitIds.add(log.habitId);
         }
 
         int completedCount = 0;
         for (HabitEntity habit : habits) {
-            if (!habit.isArchived && completedHabitIds.contains(habit.id)) {
+            boolean complete = "avoid".equals(habit.trackingMode)
+                    ? date.toEpochDay() >= habit.startDateEpochDay && date.isBefore(LocalDate.now(clock))
+                        && !lapseHabitIds.contains(habit.id)
+                    : completedHabitIds.contains(habit.id);
+            if (!habit.isArchived && complete) {
                 completedCount++;
             }
         }

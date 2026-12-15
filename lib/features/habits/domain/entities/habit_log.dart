@@ -8,6 +8,7 @@ enum HabitLogStatus {
   skipped,
   failed,
   inProgress,
+  relapsed,
 }
 
 @freezed

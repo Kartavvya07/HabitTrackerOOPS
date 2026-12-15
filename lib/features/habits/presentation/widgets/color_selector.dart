@@ -29,6 +29,9 @@ class ColorSelector extends StatelessWidget {
           runSpacing: 12,
           children: HabitColor.values.map((color) {
             final isSelected = color == selectedColor;
+            final colors = Theme.of(context).colorScheme;
+            final tint = Color.alphaBlend(
+                color.color.withValues(alpha: 0.34), colors.surface);
             return Semantics(
               label: '${color.displayName} color option',
               selected: isSelected,
@@ -41,28 +44,19 @@ class ColorSelector extends StatelessWidget {
                   width: 48,
                   height: 48,
                   decoration: BoxDecoration(
-                    color: color.color,
+                    color: tint,
                     shape: BoxShape.circle,
                     border: isSelected
                         ? Border.all(
-                            color: Theme.of(context).colorScheme.onSurface,
-                            width: 3,
+                            color: colors.onSurface,
+                            width: 2,
                           )
                         : null,
-                    boxShadow: isSelected
-                        ? [
-                            BoxShadow(
-                              color: color.color.withValues(alpha: 0.4),
-                              blurRadius: 8,
-                              spreadRadius: 2,
-                            )
-                          ]
-                        : [],
                   ),
                   child: isSelected
-                      ? const Icon(
+                      ? Icon(
                           Icons.check,
-                          color: Colors.white,
+                          color: colors.onSurface,
                           size: 22,
                         )
                       : null,

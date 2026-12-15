@@ -54,11 +54,43 @@ public class StreakCalculator {
         LocalDate refDate = referenceDateMillis != null
                 ? toLocalDate(referenceDateMillis)
                 : LocalDate.now(clock);
+        if ("avoid".equals(habit.trackingMode)) {
+            return calculateAvoid(habit, logs, refDate);
+        }
         List<HabitScheduleEntity> schedules = repository.getSchedulesForHabit(habitId);
         if (!schedules.isEmpty()) {
             return calculateWithSchedules(habit, logs, schedules, refDate, isVacationModeActive);
         }
         return calculate(habit, logs, refDate, isVacationModeActive);
+    }
+
+    private StreakInfo calculateAvoid(HabitEntity habit, List<HabitLogEntity> logs, LocalDate date) {
+        long start = habit.startDateEpochDay;
+        long today = LocalDate.now(clock).toEpochDay();
+        long reference = Math.min(date.toEpochDay(), today);
+        if (reference < start) return StreakInfo.empty();
+        long lastCompleteDay = Math.min(reference, today - 1);
+        long totalDays = Math.max(0, lastCompleteDay - start + 1);
+        long nextStart = start;
+        long best = 0;
+        long lapses = 0;
+        boolean lapseOnCurrentDay = false;
+        var lapseDays = new java.util.TreeSet<Long>();
+        for (HabitLogEntity log : logs) {
+            if ("relapsed".equals(log.status) && log.targetEpochDay >= start
+                    && log.targetEpochDay <= reference) lapseDays.add(log.targetEpochDay);
+        }
+        for (long lapse : lapseDays) {
+            best = Math.max(best, lapse - nextStart);
+            nextStart = lapse + 1;
+            if (lapse <= lastCompleteDay) lapses++;
+            else lapseOnCurrentDay = true;
+        }
+        long current = lapseOnCurrentDay ? 0 : Math.max(0, lastCompleteDay - nextStart + 1);
+        best = Math.max(best, current);
+        return new StreakInfo((int) current, (int) best,
+                totalDays == 0 ? 0 : (double) (totalDays - lapses) / totalDays,
+                (int) (totalDays - lapses), (int) totalDays);
     }
 
     StreakInfo calculateWithSchedules(
@@ -69,37 +101,46 @@ public class StreakCalculator {
             boolean vacationMode) {
         long startDay = habit.startDateEpochDay;
         long referenceDay = referenceDate.toEpochDay();
-        if (startDay > referenceDay) return StreakInfo.empty();
 
         List<HabitScheduleEntity> ordered = new ArrayList<>(schedules);
         ordered.sort(Comparator.comparingLong(row -> row.effectiveFromEpochDay));
         Map<Long, HabitLogEntity> logsByDay = new HashMap<>();
         for (HabitLogEntity log : logs) {
+            if (log.targetEpochDay > referenceDay) continue;
+            startDay = Math.min(startDay, log.targetEpochDay);
             HabitLogEntity current = logsByDay.get(log.targetEpochDay);
             if (current == null || "completed".equals(log.status)) {
                 logsByDay.put(log.targetEpochDay, log);
             }
         }
+        if (startDay > referenceDay) return StreakInfo.empty();
+        HabitScheduleEntity firstSchedule = ordered.get(0);
 
         List<StreakUnit> units = new ArrayList<>();
         for (long day = startDay; day <= referenceDay; day++) {
             HabitScheduleEntity schedule = scheduleForDay(ordered, day);
-            if (schedule == null) continue;
-            if ("weekly_target".equals(schedule.scheduleType)
-                    || "monthly_target".equals(schedule.scheduleType)) {
+            if (schedule == null && startDay < habit.startDateEpochDay
+                    && day < firstSchedule.effectiveFromEpochDay) {
+                schedule = firstSchedule;
+            }
+            HabitLogEntity log = logsByDay.get(day);
+            if (schedule == null && log == null) continue;
+            if (schedule != null && ("weekly_target".equals(schedule.scheduleType)
+                    || "monthly_target".equals(schedule.scheduleType))) {
                 long periodStart = HabitScheduleEvaluator.periodStart(schedule, day);
                 long periodEnd = HabitScheduleEvaluator.periodEnd(schedule, day);
-                long segmentStart = Math.max(periodStart, schedule.effectiveFromEpochDay);
+                long scheduleStart = schedule == firstSchedule && startDay < habit.startDateEpochDay
+                        ? startDay : schedule.effectiveFromEpochDay;
+                long segmentStart = Math.max(periodStart, scheduleStart);
                 long segmentEnd = schedule.effectiveToEpochDay == null
                         ? periodEnd : Math.min(periodEnd, schedule.effectiveToEpochDay);
                 if (day != segmentStart) continue;
-                int completions = countCompletions(logs, segmentStart, segmentEnd);
+                int completions = countCompletions(logs, segmentStart, Math.min(segmentEnd, referenceDay));
                 boolean complete = completions >= schedule.targetCount;
                 boolean pending = !complete && referenceDay <= segmentEnd;
                 units.add(new StreakUnit(segmentEnd, complete,
                         !complete && !pending && !vacationMode, pending || (!complete && vacationMode)));
-            } else if (HabitScheduleEvaluator.isScheduled(schedule, day)) {
-                HabitLogEntity log = logsByDay.get(day);
+            } else if (log != null || HabitScheduleEvaluator.isScheduled(schedule, day)) {
                 boolean complete = log != null && "completed".equals(log.status);
                 boolean pending = !complete && day == referenceDay &&
                         (log == null || "inProgress".equals(log.status) || vacationMode);

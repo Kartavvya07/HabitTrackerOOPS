@@ -3,6 +3,7 @@ import '../../domain/entities/habit.dart';
 import '../../domain/entities/habit_color.dart';
 import '../../domain/entities/habit_frequency.dart';
 import '../../domain/entities/habit_type.dart';
+import '../../domain/entities/habit_mode.dart';
 import 'create_habit_state.dart';
 import 'use_case_providers.dart';
 
@@ -66,6 +67,14 @@ class CreateHabitNotifier extends AutoDisposeNotifier<CreateHabitState> {
     );
   }
 
+  void updateMode(HabitMode mode) => state = state.copyWith(mode: mode);
+  void updateCustomUnit(String value) =>
+      state = state.copyWith(customUnit: value);
+  void updateAmountPerTap(int value) =>
+      state = state.copyWith(amountPerTap: value);
+  void updateHasDailyGoal(bool value) =>
+      state = state.copyWith(hasDailyGoal: value);
+
   void updateTargetCount(int targetCount) {
     state = state.copyWith(
       targetCount: targetCount,
@@ -76,6 +85,12 @@ class CreateHabitNotifier extends AutoDisposeNotifier<CreateHabitState> {
   void updateReminderEnabled(bool enabled) {
     state = state.copyWith(isReminderEnabled: enabled);
   }
+
+  void updateAlarmEnabled(bool enabled) =>
+      state = state.copyWith(alarmEnabled: enabled);
+
+  void updateAlarmSound(String? uri) =>
+      state = state.copyWith(alarmSoundUri: () => uri);
 
   void updateReminderTime(String reminderTime) {
     state = state.copyWith(reminderTime: () => reminderTime);
@@ -90,7 +105,8 @@ class CreateHabitNotifier extends AutoDisposeNotifier<CreateHabitState> {
       titleErr = 'Title cannot be empty';
     }
 
-    if (state.targetCount <= 0) {
+    if (state.targetCount <= 0 &&
+        (state.mode != HabitMode.custom || state.hasDailyGoal)) {
       targetCountErr = 'Target count must be greater than 0';
     }
     if ((state.scheduleType == 'weekly_target' ||
@@ -113,6 +129,14 @@ class CreateHabitNotifier extends AutoDisposeNotifier<CreateHabitState> {
       scheduleError: () => scheduleErr,
     );
 
+    if (state.mode == HabitMode.custom && state.customUnit.trim().isEmpty) {
+      scheduleErr = 'Enter a unit for this custom habit';
+      state = state.copyWith(scheduleError: () => scheduleErr);
+    }
+    if (state.mode == HabitMode.custom && state.amountPerTap < 1) {
+      targetCountErr = 'Amount per tap must be greater than 0';
+      state = state.copyWith(targetCountError: () => targetCountErr);
+    }
     return titleErr == null && targetCountErr == null && scheduleErr == null;
   }
 
@@ -138,12 +162,20 @@ class CreateHabitNotifier extends AutoDisposeNotifier<CreateHabitState> {
         color: state.color,
         frequency: state.frequency,
         habitType: state.habitType,
-        targetCount: state.targetCount,
+        mode: state.mode,
+        customUnit: state.customUnit.trim(),
+        amountPerTap: state.amountPerTap,
+        hasDailyGoal: state.hasDailyGoal,
+        targetCount: state.mode == HabitMode.custom && !state.hasDailyGoal
+            ? 1
+            : state.targetCount,
         createdAt: now,
         updatedAt: now,
         isArchived: false,
         isReminderEnabled: state.isReminderEnabled,
         reminderTime: state.reminderTime,
+        alarmEnabled: state.alarmEnabled,
+        alarmSoundUri: state.alarmSoundUri,
         scheduleType: state.scheduleType,
         scheduleTargetCount: state.scheduleTargetCount,
         scheduleIntervalDays: state.scheduleIntervalDays,

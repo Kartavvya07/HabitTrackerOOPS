@@ -28,34 +28,21 @@ class DailySummaryCard extends ConsumerWidget {
     final isFullyCompleted = stats?.isFullyCompleted ?? false;
     final isLoading = asyncStats.isLoading || asyncLogs.isLoading;
     final hasError = asyncStats.hasError || asyncLogs.hasError;
+    const foreground = Color(0xFFFFF8ED);
+    const secondary = Color(0xFFCFE3DC);
+    const apricot = Color(0xFFF4C391);
 
     return Card(
       margin: const EdgeInsets.fromLTRB(16, 12, 16, 8),
       elevation: 0,
-      color: theme.colorScheme.surfaceContainer,
+      color: const Color(0xFF16454F),
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(20),
-        side: BorderSide(
-          color: isFullyCompleted
-              ? theme.colorScheme.primary.withValues(alpha: 0.5)
-              : theme.colorScheme.outlineVariant.withValues(alpha: 0.4),
-          width: isFullyCompleted ? 1.5 : 1.0,
-        ),
+        borderRadius: BorderRadius.circular(22),
       ),
       child: Padding(
         padding: const EdgeInsets.all(16.0),
         child: Row(
           children: [
-            // Progress Ring
-            CompletionRing(
-              progress: percentage,
-              size: 64,
-              strokeWidth: 7,
-              color:
-                  isFullyCompleted ? Colors.green : theme.colorScheme.primary,
-            ),
-            const SizedBox(width: 16),
-            // Metrics Text
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -64,26 +51,29 @@ class DailySummaryCard extends ConsumerWidget {
                   Row(
                     children: [
                       Text(
-                        isToday ? 'Today\'s Overview' : 'Date Overview',
-                        style: theme.textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.bold,
-                          color: theme.colorScheme.onSurface,
+                        isToday
+                            ? "Today's progress"
+                            : MaterialLocalizations.of(context)
+                                .formatShortMonthDay(selectedDate),
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w600,
+                          color: secondary,
                         ),
                       ),
                       if (isVacationModeActive) ...[
                         const SizedBox(width: 8),
-                        Tooltip(
+                        const Tooltip(
                           message: 'Vacation Mode active',
                           child: Icon(
                             Icons.beach_access_rounded,
                             size: 16,
-                            color: theme.colorScheme.tertiary,
+                            color: apricot,
                           ),
                         ),
                       ],
                     ],
                   ),
-                  const SizedBox(height: 4),
+                  const SizedBox(height: 7),
                   Text(
                     isLoading
                         ? 'Loading progress for this date'
@@ -91,14 +81,15 @@ class DailySummaryCard extends ConsumerWidget {
                             ? 'Could not load progress for this date'
                             : total == 0
                                 ? 'No habits scheduled for this date'
-                                : '$completed of $total habits completed',
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                      fontWeight: FontWeight.w500,
+                                : '$completed of $total habits done',
+                    style: theme.textTheme.titleLarge?.copyWith(
+                      color: foreground,
+                      fontWeight: FontWeight.w800,
                     ),
                   ),
                   if (hasError)
                     TextButton.icon(
+                      style: TextButton.styleFrom(foregroundColor: apricot),
                       onPressed: () {
                         ref.invalidate(todayLogsStreamProvider);
                         ref.invalidate(todayCompletionsProvider);
@@ -109,9 +100,9 @@ class DailySummaryCard extends ConsumerWidget {
                   if (isFullyCompleted) ...[
                     const SizedBox(height: 4),
                     Text(
-                      '🎉 All habits completed today!',
+                      'Everything scheduled is done',
                       style: theme.textTheme.labelSmall?.copyWith(
-                        color: theme.colorScheme.primary,
+                        color: secondary,
                         fontWeight: FontWeight.bold,
                       ),
                     ),
@@ -119,6 +110,17 @@ class DailySummaryCard extends ConsumerWidget {
                 ],
               ),
             ),
+            const SizedBox(width: 12),
+            if (!hasError && !isLoading)
+              CompletionRing(
+                progress: percentage,
+                size: 65,
+                strokeWidth: 6,
+                color: apricot,
+                child: Text('${(percentage.clamp(0.0, 1.0) * 100).round()}%',
+                    style: theme.textTheme.labelLarge
+                        ?.copyWith(color: foreground)),
+              ),
           ],
         ),
       ),

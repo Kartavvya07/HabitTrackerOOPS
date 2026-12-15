@@ -60,8 +60,29 @@ public class HabitEntity {
     @ColumnInfo(name = "is_reminder_enabled")
     public boolean isReminderEnabled;
 
+    @ColumnInfo(name = "alarm_enabled", defaultValue = "0")
+    public boolean alarmEnabled;
+
+    @Nullable
+    @ColumnInfo(name = "alarm_sound_uri")
+    public String alarmSoundUri;
+
     @ColumnInfo(name = "start_date_epoch_day", defaultValue = "0")
     public long startDateEpochDay;
+
+    @NonNull
+    @ColumnInfo(name = "tracking_mode", defaultValue = "normal")
+    public String trackingMode;
+
+    @NonNull
+    @ColumnInfo(name = "custom_unit", defaultValue = "")
+    public String customUnit;
+
+    @ColumnInfo(name = "amount_per_tap", defaultValue = "1")
+    public int amountPerTap;
+
+    @ColumnInfo(name = "has_daily_goal", defaultValue = "1")
+    public boolean hasDailyGoal;
 
     public HabitEntity(
             @NonNull String id,
@@ -92,5 +113,9 @@ public class HabitEntity {
         this.isReminderEnabled = isReminderEnabled;
         this.startDateEpochDay = Instant.ofEpochMilli(createdAtMillis)
                 .atZone(ZoneId.systemDefault()).toLocalDate().toEpochDay();
+        this.trackingMode = "normal";
+        this.customUnit = "";
+        this.amountPerTap = 1;
+        this.hasDailyGoal = true;
     }
 }

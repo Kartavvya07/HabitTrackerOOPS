@@ -5,11 +5,18 @@ abstract class AppTheme {
 
   static ThemeData get lightTheme {
     final colorScheme = ColorScheme.fromSeed(
-      seedColor: _primarySeed,
+      seedColor: const Color(0xFF3D6655),
       brightness: Brightness.light,
-      surface: const Color(0xFFF8F9FE),
-      surfaceContainerLow: const Color(0xFFF1F3FB),
-      surfaceContainerHigh: const Color(0xFFE5E7F3),
+      surface: const Color(0xFFFAF8F2),
+      surfaceContainerLow: const Color(0xFFF4F1E9),
+      surfaceContainer: const Color(0xFFEAF2E8),
+      surfaceContainerHigh: const Color(0xFFF0ECE5),
+      primaryContainer: const Color(0xFFDCEDE0),
+      onPrimaryContainer: const Color(0xFF203E30),
+      secondaryContainer: const Color(0xFFF3E5DA),
+      onSecondaryContainer: const Color(0xFF513A30),
+      tertiaryContainer: const Color(0xFFEDE5F5),
+      onTertiaryContainer: const Color(0xFF433352),
     );
 
     return ThemeData(

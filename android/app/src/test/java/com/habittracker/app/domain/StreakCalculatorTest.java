@@ -397,6 +397,29 @@ public class StreakCalculatorTest {
     }
 
     @Test
+    public void backdatedCompletionsConnectToTheHabitCreationDay() {
+        StreakCalculator calc = new StreakCalculator(Clock.systemUTC());
+        LocalDate start = LocalDate.of(2026, 12, 12);
+        HabitEntity habit = dailyHabit(millis(2026, 12, 12));
+        HabitScheduleEntity schedule = new HabitScheduleEntity(
+                "daily", habit.id, "daily", 1, 1, 0, start.toEpochDay(), null);
+        List<HabitLogEntity> logs = Arrays.asList(
+                log("past-a", millis(2026, 12, 10), "completed", false),
+                log("past-b", millis(2026, 12, 11), "completed", false),
+                log("today", millis(2026, 12, 12), "completed", false));
+
+        StreakInfo historical = calc.calculateWithSchedules(
+                habit, logs, Collections.singletonList(schedule), start.minusDays(1), false);
+        assertEquals(2, historical.currentStreak);
+        assertEquals(2, historical.totalCompleted);
+
+        StreakInfo current = calc.calculateWithSchedules(
+                habit, logs, Collections.singletonList(schedule), start, false);
+        assertEquals(3, current.currentStreak);
+        assertEquals(3, current.bestStreak);
+    }
+
+    @Test
     public void flexibleWeeklyTargetCountsPeriodsAndWaitsForPeriodEnd() {
         StreakCalculator calc = new StreakCalculator(Clock.systemUTC());
         LocalDate start = LocalDate.of(2026, 12, 7);

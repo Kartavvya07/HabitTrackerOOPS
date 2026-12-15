@@ -7,7 +7,6 @@ import '../../../settings/presentation/providers/vacation_mode_provider.dart';
 import '../../../habits/presentation/providers/use_case_providers.dart';
 import '../providers/dashboard_provider.dart';
 import '../providers/dashboard_state.dart';
-import '../widgets/daily_summary_card.dart';
 import '../widgets/date_navigation_bar.dart';
 import '../widgets/habit_card.dart';
 import '../widgets/vacation_banner.dart';
@@ -26,6 +25,10 @@ class DashboardScreen extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Habit Tracker'),
+        titleTextStyle: theme.textTheme.titleLarge?.copyWith(
+          fontWeight: FontWeight.w800,
+          color: const Color(0xFF183E46),
+        ),
         centerTitle: false,
         actions: [
           IconButton(
@@ -41,9 +44,7 @@ class DashboardScreen extends ConsumerWidget {
                 isVacationModeActive
                     ? Icons.beach_access_rounded
                     : Icons.beach_access_outlined,
-                color: isVacationModeActive
-                    ? theme.colorScheme.tertiary
-                    : null,
+                color: isVacationModeActive ? theme.colorScheme.tertiary : null,
               ),
               tooltip: isVacationModeActive
                   ? 'Vacation Mode Active'
@@ -69,6 +70,8 @@ class DashboardScreen extends ConsumerWidget {
         ),
       ),
       floatingActionButton: FloatingActionButton.extended(
+        backgroundColor: const Color(0xFFF4C391),
+        foregroundColor: const Color(0xFF283B37),
         onPressed: () => context.push('/create-habit'),
         icon: const Icon(Icons.add),
         label: const Text('Create Habit'),
@@ -129,7 +132,8 @@ class _DashboardEmptyView extends StatelessWidget {
             Container(
               padding: const EdgeInsets.all(24),
               decoration: BoxDecoration(
-                color: theme.colorScheme.primaryContainer.withValues(alpha: 0.4),
+                color:
+                    theme.colorScheme.primaryContainer.withValues(alpha: 0.4),
                 shape: BoxShape.circle,
               ),
               child: Icon(
@@ -186,12 +190,9 @@ class _DashboardLoadedView extends ConsumerWidget {
 
     return ListView.builder(
       padding: const EdgeInsets.only(top: 4, bottom: 88),
-      itemCount: habits.length + 3,
+      itemCount: habits.length + 2,
       itemBuilder: (context, index) {
         if (index == 0) {
-          return const DateNavigationBar();
-        }
-        if (index == 1) {
           return VacationBanner(
             isActive: isVacationModeActive,
             onToggle: () {
@@ -199,10 +200,24 @@ class _DashboardLoadedView extends ConsumerWidget {
             },
           );
         }
-        if (index == 2) {
-          return const DailySummaryCard();
+        if (index == 1) {
+          return const Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              DateNavigationBar(),
+              Padding(
+                padding: EdgeInsets.fromLTRB(16, 14, 16, 3),
+                child: Text('Your habits',
+                    style: TextStyle(
+                      fontSize: 22,
+                      fontWeight: FontWeight.w800,
+                      color: Color(0xFF183E46),
+                    )),
+              ),
+            ],
+          );
         }
-        final habit = habits[index - 3];
+        final habit = habits[index - 2];
         return Dismissible(
           key: ValueKey('dismissible-${habit.id}'),
           background: Container(
@@ -246,7 +261,8 @@ class _DashboardLoadedView extends ConsumerWidget {
                   ),
                 ),
                 const SizedBox(width: 8),
-                Icon(Icons.archive_outlined, color: theme.colorScheme.onTertiaryContainer),
+                Icon(Icons.archive_outlined,
+                    color: theme.colorScheme.onTertiaryContainer),
               ],
             ),
           ),
@@ -279,13 +295,13 @@ class _DashboardLoadedView extends ConsumerWidget {
           child: HabitCard(
             key: ValueKey(habit.id),
             habit: habit,
+            onHistory: () => context.push('/habit-history', extra: habit),
           ),
         );
       },
     );
   }
 }
-
 
 class _DashboardErrorView extends StatelessWidget {
   final String message;

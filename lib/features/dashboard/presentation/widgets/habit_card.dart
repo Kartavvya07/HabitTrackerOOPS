@@ -8,6 +8,7 @@ import '../../../habits/domain/entities/habit.dart';
 import '../../../habits/domain/entities/habit_duration.dart';
 import '../../../habits/domain/entities/habit_frequency.dart';
 import '../../../habits/domain/entities/habit_log.dart';
+import '../../../habits/domain/entities/habit_mode.dart';
 import '../../../habits/domain/entities/habit_type.dart';
 import '../../../habits/presentation/extensions/habit_color_extension.dart';
 import '../../../habits/presentation/extensions/habit_icon_extension.dart';
@@ -16,20 +17,23 @@ import '../../../habits/presentation/providers/streak_provider.dart';
 import '../../../habits/presentation/providers/timer_countdown_notifier.dart';
 import '../../../habits/presentation/providers/use_case_providers.dart';
 import '../../../habits/presentation/widgets/numeric_progress_bottom_sheet.dart';
+import '../../../habits/presentation/widgets/custom_progress_sheet.dart';
 import '../../../habits/presentation/widgets/timer_progress_bottom_sheet.dart';
 import '../../../habits/presentation/widgets/past_date_progress_editor.dart';
 import '../../../settings/presentation/providers/vacation_mode_provider.dart';
-import 'streak_badge.dart';
+import 'habit_activity_grid.dart';
 
 /// Material 3 Habit Card widget with interactive quick completion toggle.
 class HabitCard extends ConsumerStatefulWidget {
   final Habit habit;
   final VoidCallback? onTap;
+  final VoidCallback? onHistory;
 
   const HabitCard({
     super.key,
     required this.habit,
     this.onTap,
+    this.onHistory,
   });
 
   @override
@@ -106,8 +110,11 @@ class _HabitCardState extends ConsumerState<HabitCard> {
     }
   }
 
-  Future<void> _toggleBooleanCompletion(bool currentlyCompleted) async {
+  Future<void> _toggleBooleanCompletion(
+      DateTime selectedDate, bool currentlyCompleted) async {
     if (_isLoading) return;
+    final now = DateTime.now();
+    if (selectedDate.isAfter(DateTime(now.year, now.month, now.day))) return;
     HapticFeedback.mediumImpact();
     setState(() {
       _isLoading = true;
@@ -121,7 +128,7 @@ class _HabitCardState extends ConsumerState<HabitCard> {
 
       await useCase.execute(
         habitId: widget.habit.id,
-        targetDate: ref.read(selectedDashboardDateProvider),
+        targetDate: selectedDate,
         status: newStatus,
         value: newValue,
       );
@@ -184,6 +191,27 @@ class _HabitCardState extends ConsumerState<HabitCard> {
     }
 
     final selectedDate = ref.read(selectedDashboardDateProvider);
+    if (widget.habit.mode == HabitMode.avoid) {
+      await _editLapse(selectedDate, currentLog);
+      return;
+    }
+    if (widget.habit.mode == HabitMode.custom) {
+      await showModalBottomSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        useSafeArea: true,
+        builder: (_) => CustomProgressSheet(
+            habit: widget.habit,
+            date: selectedDate,
+            value: currentLog?.currentValue ?? 0),
+      );
+      return;
+    }
+    if (widget.habit.habitType == HabitType.boolean) {
+      await _toggleBooleanCompletion(
+          selectedDate, currentLog?.status == HabitLogStatus.completed);
+      return;
+    }
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
     if (selectedDate.isBefore(today)) {
@@ -213,8 +241,6 @@ class _HabitCardState extends ConsumerState<HabitCard> {
 
     switch (widget.habit.habitType) {
       case HabitType.boolean:
-        final isCompleted = currentLog?.status == HabitLogStatus.completed;
-        _toggleBooleanCompletion(isCompleted);
         break;
       case HabitType.numeric:
         NumericProgressBottomSheet.show(
@@ -233,14 +259,71 @@ class _HabitCardState extends ConsumerState<HabitCard> {
     }
   }
 
+  Future<void> _editLapse(DateTime date, HabitLog? log) async {
+    if (_isLoading) return;
+    final removing = log?.status == HabitLogStatus.relapsed;
+    setState(() => _isLoading = true);
+    try {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text(removing ? 'Remove this lapse?' : 'Log a lapse?'),
+          content: Text(MaterialLocalizations.of(context).formatFullDate(date)),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(context, false),
+                child: const Text('Cancel')),
+            FilledButton(
+                onPressed: () => Navigator.pop(context, true),
+                child: Text(removing ? 'Remove lapse' : 'Log lapse')),
+          ],
+        ),
+      );
+      if (!mounted || confirmed != true) return;
+      if (removing) {
+        await BackendChannel.instance.invoke<void>('deleteProgressForDate', {
+          'habitId': widget.habit.id,
+          'targetDateMillis': date.millisecondsSinceEpoch,
+        });
+      } else {
+        await ref.read(logHabitProgressUseCaseProvider).execute(
+              habitId: widget.habit.id,
+              targetDate: date,
+              value: 0,
+              status: HabitLogStatus.relapsed,
+            );
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+              content: Text(
+                  'Could not update this day. Check the habit’s start date.')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final accentColor = widget.habit.color.color;
     final frequencyText = _formatFrequency(widget.habit.frequency);
-    final typeText = _formatHabitType(widget.habit.habitType);
+    final typeText = switch (widget.habit.mode) {
+      HabitMode.avoid => 'Avoid',
+      HabitMode.custom => 'Custom',
+      HabitMode.normal => _formatHabitType(widget.habit.habitType),
+    };
 
     final asyncTodayLogs = ref.watch(todayLogsStreamProvider);
+    final selectedDate = ref.watch(selectedDashboardDateProvider);
+    final now = DateTime.now();
+    final isPastDate =
+        selectedDate.isBefore(DateTime(now.year, now.month, now.day));
+    final awaitingPastLogs =
+        isPastDate && (asyncTodayLogs.isLoading || asyncTodayLogs.hasError);
     final asyncScheduleStatus =
         ref.watch(scheduleStatusProvider(widget.habit.id));
     final scheduleStatus = asyncScheduleStatus.valueOrNull;
@@ -251,9 +334,6 @@ class _HabitCardState extends ConsumerState<HabitCard> {
       'every_n_days' => 'Every ${widget.habit.scheduleIntervalDays} days',
       _ => 'Daily',
     };
-    final scheduleProgress = scheduleStatus == null
-        ? null
-        : '${scheduleStatus['completedCount'] ?? 0}/${scheduleStatus['targetCount'] ?? 1} - ${scheduleStatus['periodStatus'] ?? 'inProgress'}';
     final logs = asyncTodayLogs.valueOrNull ?? [];
     HabitLog? currentLog;
     for (final l in logs) {
@@ -281,161 +361,161 @@ class _HabitCardState extends ConsumerState<HabitCard> {
     final currentValue = currentLog?.currentValue ?? 0;
     final isCompleted = currentLog?.status == HabitLogStatus.completed ||
         (timerState?.status == TimerCountdownStatus.completed);
-    final targetText =
-        _formatTargetValue(widget.habit, currentValue, timerState);
+    final targetText = widget.habit.mode == HabitMode.custom
+        ? '$currentValue${widget.habit.hasDailyGoal ? ' / ${widget.habit.targetCount}' : ''} ${widget.habit.customUnit}'
+        : _formatTargetValue(widget.habit, currentValue, timerState);
 
-    return Semantics(
-      label:
-          'Habit ${widget.habit.title}, $frequencyText frequency, $typeText type, streak $currentStreak days${targetText != null ? ', $targetText' : ''}, ${isCompleted ? 'completed' : 'not completed'}',
-      button: true,
-      child: Card(
-        elevation: 1,
-        margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
-          side: BorderSide(
-            color: isCompleted
-                ? accentColor.withValues(alpha: 0.5)
-                : theme.colorScheme.outlineVariant.withValues(alpha: 0.5),
-            width: isCompleted ? 1.5 : 1.0,
-          ),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: () => _onCardTapped(context, currentLog),
-          borderRadius: BorderRadius.circular(16),
-          child: Padding(
-            padding: const EdgeInsets.all(16.0),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                // Color accent & Icon avatar
-                Container(
-                  width: 48,
-                  height: 48,
-                  decoration: BoxDecoration(
-                    color: isCompleted
-                        ? accentColor
-                        : accentColor.withValues(alpha: 0.15),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Icon(
-                    widget.habit.icon.toIconData,
-                    color: isCompleted ? Colors.white : accentColor,
-                    size: 24,
-                  ),
-                ),
-                const SizedBox(width: 16),
-                // Content area
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Text(
-                        widget.habit.title,
-                        style: theme.textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.w600,
-                          decoration:
-                              isCompleted ? TextDecoration.lineThrough : null,
-                          color: isCompleted
-                              ? theme.colorScheme.onSurface
-                                  .withValues(alpha: 0.6)
-                              : theme.colorScheme.onSurface,
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      if (widget.habit.description.isNotEmpty) ...[
-                        const SizedBox(height: 4),
-                        Text(
-                          widget.habit.description,
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: theme.colorScheme.onSurfaceVariant,
+    final scheme = theme.colorScheme;
+    final history = widget.onHistory == null
+        ? null
+        : ref.watch(habitLogsStreamProvider(widget.habit.id));
+    final scheduleTarget = scheduleStatus?['targetCount'];
+    final scheduleCount = scheduleStatus?['completedCount'];
+    final periodText = switch (scheduleStatus?['periodStatus']) {
+      'met' => 'Goal met',
+      'missed' => 'Goal missed',
+      _ => null,
+    };
+
+    return Card(
+      color: Colors.white,
+      elevation: 0,
+      semanticContainer: false,
+      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 7),
+      child: InkWell(
+        onTap:
+            awaitingPastLogs ? null : () => _onCardTapped(context, currentLog),
+        borderRadius: BorderRadius.circular(16),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 44,
+                          height: 44,
+                          decoration: BoxDecoration(
+                            color: Color.alphaBlend(
+                                accentColor.withValues(alpha: 0.13),
+                                Colors.white),
+                            borderRadius: BorderRadius.circular(12),
                           ),
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
+                          child: Icon(widget.habit.icon.toIconData,
+                              color: accentColor, size: 24),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                widget.habit.title,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.titleMedium
+                                    ?.copyWith(fontWeight: FontWeight.w800),
+                              ),
+                              Text(
+                                  widget.habit.mode == HabitMode.avoid
+                                      ? (currentLog?.status ==
+                                              HabitLogStatus.relapsed
+                                          ? 'Lapse logged'
+                                          : currentStreak == 0
+                                              ? 'In progress'
+                                              : '$currentStreak clean days')
+                                      : '$currentStreak day streak${isProtected ? ' (protected)' : ''}',
+                                  style: theme.textTheme.bodySmall?.copyWith(
+                                      color: scheme.onSurfaceVariant)),
+                            ],
+                          ),
                         ),
                       ],
-                      const SizedBox(height: 10),
-                      // Metadata chips row
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 6,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: [
-                          StreakBadge(
-                            streakCount: currentStreak,
-                            isProtected: isProtected,
-                          ),
-                          _MetaBadge(
-                            label: scheduleText,
-                            backgroundColor:
-                                theme.colorScheme.secondaryContainer,
-                            foregroundColor:
-                                theme.colorScheme.onSecondaryContainer,
-                          ),
-                          if (scheduleProgress != null)
-                            _MetaBadge(
-                              label: scheduleProgress,
-                              backgroundColor:
-                                  theme.colorScheme.tertiaryContainer,
-                              foregroundColor:
-                                  theme.colorScheme.onTertiaryContainer,
-                            ),
-                          if (asyncScheduleStatus.isLoading)
-                            Text(
-                              'Loading schedule status',
-                              style: theme.textTheme.labelSmall,
-                            ),
-                          if (asyncScheduleStatus.hasError)
-                            TextButton(
-                              onPressed: () => ref.invalidate(
-                                scheduleStatusProvider(widget.habit.id),
-                              ),
-                              child: const Text('Schedule unavailable - Retry'),
-                            ),
-                          _MetaBadge(
-                            label: typeText,
-                            backgroundColor:
-                                theme.colorScheme.surfaceContainerHigh,
-                            foregroundColor: theme.colorScheme.onSurfaceVariant,
-                          ),
-                          if (targetText != null)
-                            _MetaBadge(
-                              label: targetText,
-                              backgroundColor:
-                                  accentColor.withValues(alpha: 0.1),
-                              foregroundColor: accentColor,
-                            ),
-                        ],
-                      ),
-                    ],
+                    ),
+                  ),
+                  _CompletionToggle(
+                    habit: widget.habit,
+                    isCompleted: isCompleted,
+                    isLoading: _isLoading,
+                    accentColor: scheme.primary,
+                    actionLabel: switch (widget.habit.mode) {
+                      HabitMode.normal => null,
+                      HabitMode.custom => 'Log amount',
+                      HabitMode.avoid =>
+                        currentLog?.status == HabitLogStatus.relapsed
+                            ? 'Remove lapse'
+                            : 'Log a lapse',
+                    },
+                    onToggle: awaitingPastLogs
+                        ? null
+                        : () {
+                            if (widget.habit.mode == HabitMode.normal &&
+                                widget.habit.habitType == HabitType.boolean) {
+                              _toggleBooleanCompletion(
+                                  selectedDate, isCompleted);
+                            } else {
+                              _onCardTapped(context, currentLog);
+                            }
+                          },
+                  ),
+                ],
+              ),
+              const SizedBox(height: 9),
+              DefaultTextStyle(
+                style: theme.textTheme.bodySmall!
+                    .copyWith(color: scheme.onSurfaceVariant),
+                child: Wrap(
+                  spacing: 9,
+                  runSpacing: 4,
+                  children: [
+                    Text(scheduleText,
+                        semanticsLabel:
+                            '$frequencyText frequency, $scheduleText'),
+                    Text(typeText),
+                    if (targetText != null)
+                      Text(targetText,
+                          style: TextStyle(
+                              color: scheme.primary,
+                              fontWeight: FontWeight.w700)),
+                    if (scheduleCount != null &&
+                        (widget.habit.scheduleType == 'weekly_target' ||
+                            widget.habit.scheduleType == 'monthly_target'))
+                      Text(
+                          '$scheduleCount of $scheduleTarget${periodText == null ? '' : ' ($periodText)'}'),
+                  ],
+                ),
+              ),
+              if (widget.habit.description.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Text(widget.habit.description,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.bodySmall),
+                ),
+              if (history != null) ...[
+                const SizedBox(height: 12),
+                history.when(
+                  loading: () => const Text('Loading habit history'),
+                  error: (_, __) => TextButton(
+                    onPressed: () => ref
+                        .invalidate(habitLogsStreamProvider(widget.habit.id)),
+                    child: const Text('Retry habit history'),
+                  ),
+                  data: (logs) => HabitActivityGrid(
+                    logs: logs,
+                    onTap: widget.onHistory!,
+                    avoidStart: widget.habit.mode == HabitMode.avoid
+                        ? widget.habit.createdAt.toLocal()
+                        : null,
                   ),
                 ),
-                const SizedBox(width: 12),
-                // Quick Completion Toggle Button
-                _CompletionToggle(
-                  habit: widget.habit,
-                  isCompleted: isCompleted,
-                  isLoading: _isLoading,
-                  accentColor: accentColor,
-                  onToggle: () {
-                    final selectedDate =
-                        ref.read(selectedDashboardDateProvider);
-                    final now = DateTime.now();
-                    final today = DateTime(now.year, now.month, now.day);
-                    if (selectedDate.isBefore(today)) {
-                      _onCardTapped(context, currentLog);
-                    } else if (widget.habit.habitType == HabitType.boolean) {
-                      _toggleBooleanCompletion(isCompleted);
-                    } else {
-                      _onCardTapped(context, currentLog);
-                    }
-                  },
-                ),
               ],
-            ),
+            ],
           ),
         ),
       ),
@@ -448,7 +528,8 @@ class _CompletionToggle extends StatelessWidget {
   final bool isCompleted;
   final bool isLoading;
   final Color accentColor;
-  final VoidCallback onToggle;
+  final VoidCallback? onToggle;
+  final String? actionLabel;
 
   const _CompletionToggle({
     required this.habit,
@@ -456,6 +537,7 @@ class _CompletionToggle extends StatelessWidget {
     required this.isLoading,
     required this.accentColor,
     required this.onToggle,
+    this.actionLabel,
   });
 
   @override
@@ -477,8 +559,15 @@ class _CompletionToggle extends StatelessWidget {
     return Semantics(
       button: true,
       checked: isCompleted,
-      label: 'Toggle ${habit.title} completion',
-      child: IconButton(
+      label: actionLabel ?? 'Toggle ${habit.title} completion',
+      child: IconButton.filledTonal(
+        style: IconButton.styleFrom(
+          backgroundColor:
+              isCompleted ? const Color(0xFFDDEDE7) : const Color(0xFFF9E9DA),
+          foregroundColor: Theme.of(context).colorScheme.primary,
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        ),
         onPressed: onToggle,
         icon: AnimatedSwitcher(
           duration: const Duration(milliseconds: 250),
@@ -500,37 +589,8 @@ class _CompletionToggle extends StatelessWidget {
                   size: 32,
                 ),
         ),
-        tooltip: isCompleted ? 'Completed (Tap to undo)' : 'Mark Completed',
-      ),
-    );
-  }
-}
-
-class _MetaBadge extends StatelessWidget {
-  final String label;
-  final Color backgroundColor;
-  final Color foregroundColor;
-
-  const _MetaBadge({
-    required this.label,
-    required this.backgroundColor,
-    required this.foregroundColor,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-      decoration: BoxDecoration(
-        color: backgroundColor,
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: Text(
-        label,
-        style: Theme.of(context).textTheme.labelSmall?.copyWith(
-              color: foregroundColor,
-              fontWeight: FontWeight.w500,
-            ),
+        tooltip: actionLabel ??
+            (isCompleted ? 'Completed (Tap to undo)' : 'Mark Completed'),
       ),
     );
   }

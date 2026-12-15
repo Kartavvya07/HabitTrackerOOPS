@@ -8,6 +8,7 @@ import '../../features/habits/domain/entities/habit_color.dart';
 import '../../features/habits/domain/entities/habit_frequency.dart';
 import '../../features/habits/domain/entities/habit_log.dart';
 import '../../features/habits/domain/entities/habit_type.dart';
+import '../../features/habits/domain/entities/habit_mode.dart';
 import '../../features/habits/domain/entities/streak_info.dart';
 
 /// Thin MethodChannel/EventChannel client communicating with the Java backend.
@@ -51,18 +52,25 @@ class BackendChannel {
       'color': h.color.name,
       'frequency': h.frequency.name,
       'habitType': h.habitType.name,
+      'mode': h.mode.name,
+      'customUnit': h.customUnit,
+      'amountPerTap': h.amountPerTap,
+      'hasDailyGoal': h.hasDailyGoal,
       'targetCount': h.targetCount,
       'createdAtMillis': h.createdAt.millisecondsSinceEpoch,
       'updatedAtMillis': h.updatedAt.millisecondsSinceEpoch,
       'isArchived': h.isArchived,
       'reminderTime': h.reminderTime,
+      'alarmEnabled': h.alarmEnabled,
+      'alarmSoundUri': h.alarmSoundUri,
       'isReminderEnabled': h.isReminderEnabled,
       'schedule': <String, dynamic>{
         'scheduleType': h.scheduleType,
         'targetCount': h.scheduleTargetCount,
         'intervalDays': h.scheduleIntervalDays,
         'weekdaysMask': h.scheduleWeekdaysMask,
-        'effectiveFromEpochDay': h.scheduleEffectiveFromEpochDay ?? _epochDay(h.createdAt),
+        'effectiveFromEpochDay':
+            h.scheduleEffectiveFromEpochDay ?? _epochDay(h.createdAt),
       },
     };
   }
@@ -88,6 +96,13 @@ class BackendChannel {
         (t) => t.name == map['habitType'],
         orElse: () => HabitType.boolean,
       ),
+      mode: HabitMode.values.firstWhere(
+        (m) => m.name == map['mode'],
+        orElse: () => HabitMode.normal,
+      ),
+      customUnit: (map['customUnit'] as String?) ?? '',
+      amountPerTap: (map['amountPerTap'] as num?)?.toInt() ?? 1,
+      hasDailyGoal: (map['hasDailyGoal'] as bool?) ?? true,
       targetCount: (map['targetCount'] as num?)?.toInt() ?? 1,
       createdAt: DateTime.fromMillisecondsSinceEpoch(
         (map['createdAtMillis'] as num).toInt(),
@@ -97,6 +112,8 @@ class BackendChannel {
       ),
       isArchived: (map['isArchived'] as bool?) ?? false,
       reminderTime: map['reminderTime'] as String?,
+      alarmEnabled: (map['alarmEnabled'] as bool?) ?? false,
+      alarmSoundUri: map['alarmSoundUri'] as String?,
       isReminderEnabled: (map['isReminderEnabled'] as bool?) ?? false,
       scheduleType: (schedule['scheduleType'] as String?) ?? 'daily',
       scheduleTargetCount: (schedule['targetCount'] as num?)?.toInt() ?? 1,

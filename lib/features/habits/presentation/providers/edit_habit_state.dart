@@ -2,6 +2,7 @@ import '../../domain/entities/habit.dart';
 import '../../domain/entities/habit_color.dart';
 import '../../domain/entities/habit_frequency.dart';
 import '../../domain/entities/habit_type.dart';
+import '../../domain/entities/habit_mode.dart';
 import 'create_habit_state.dart';
 
 class EditHabitState {
@@ -17,11 +18,17 @@ class EditHabitState {
   final int scheduleWeekdaysMask;
   final int? scheduleEffectiveFromEpochDay;
   final HabitType habitType;
+  final HabitMode mode;
+  final String customUnit;
+  final int amountPerTap;
+  final bool hasDailyGoal;
   final int targetCount;
   final DateTime createdAt;
   final bool isArchived;
   final bool isReminderEnabled;
   final String? reminderTime;
+  final bool alarmEnabled;
+  final String? alarmSoundUri;
   final String? titleError;
   final String? targetCountError;
   final String? scheduleError;
@@ -41,11 +48,17 @@ class EditHabitState {
     this.scheduleWeekdaysMask = 0,
     this.scheduleEffectiveFromEpochDay,
     this.habitType = HabitType.boolean,
+    this.mode = HabitMode.normal,
+    this.customUnit = '',
+    this.amountPerTap = 1,
+    this.hasDailyGoal = true,
     this.targetCount = 1,
     required this.createdAt,
     this.isArchived = false,
     this.isReminderEnabled = false,
     this.reminderTime,
+    this.alarmEnabled = false,
+    this.alarmSoundUri,
     this.titleError,
     this.targetCountError,
     this.scheduleError,
@@ -71,11 +84,17 @@ class EditHabitState {
               .difference(DateTime.utc(1970, 1, 1))
               .inDays,
       habitType: habit.habitType,
+      mode: habit.mode,
+      customUnit: habit.customUnit,
+      amountPerTap: habit.amountPerTap,
+      hasDailyGoal: habit.hasDailyGoal,
       targetCount: habit.targetCount,
       createdAt: habit.createdAt,
       isArchived: habit.isArchived,
       isReminderEnabled: habit.isReminderEnabled,
       reminderTime: habit.reminderTime,
+      alarmEnabled: habit.alarmEnabled,
+      alarmSoundUri: habit.alarmSoundUri,
     );
   }
 
@@ -93,10 +112,16 @@ class EditHabitState {
     int? scheduleWeekdaysMask,
     int? scheduleEffectiveFromEpochDay,
     HabitType? habitType,
+    HabitMode? mode,
+    String? customUnit,
+    int? amountPerTap,
+    bool? hasDailyGoal,
     int? targetCount,
     bool? isArchived,
     bool? isReminderEnabled,
     String? Function()? reminderTime,
+    bool? alarmEnabled,
+    String? Function()? alarmSoundUri,
     String? Function()? titleError,
     String? Function()? targetCountError,
     String? Function()? scheduleError,
@@ -117,11 +142,18 @@ class EditHabitState {
       scheduleEffectiveFromEpochDay:
           scheduleEffectiveFromEpochDay ?? this.scheduleEffectiveFromEpochDay,
       habitType: habitType ?? this.habitType,
+      mode: mode ?? this.mode,
+      customUnit: customUnit ?? this.customUnit,
+      amountPerTap: amountPerTap ?? this.amountPerTap,
+      hasDailyGoal: hasDailyGoal ?? this.hasDailyGoal,
       targetCount: targetCount ?? this.targetCount,
       createdAt: createdAt,
       isArchived: isArchived ?? this.isArchived,
       isReminderEnabled: isReminderEnabled ?? this.isReminderEnabled,
       reminderTime: reminderTime != null ? reminderTime() : this.reminderTime,
+      alarmEnabled: alarmEnabled ?? this.alarmEnabled,
+      alarmSoundUri:
+          alarmSoundUri != null ? alarmSoundUri() : this.alarmSoundUri,
       titleError: titleError != null ? titleError() : this.titleError,
       targetCountError:
           targetCountError != null ? targetCountError() : this.targetCountError,

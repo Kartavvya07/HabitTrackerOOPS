@@ -18,12 +18,19 @@ _$HabitImpl _$$HabitImplFromJson(Map<String, dynamic> json) => _$HabitImpl(
               HabitFrequency.daily,
       habitType: $enumDecodeNullable(_$HabitTypeEnumMap, json['habitType']) ??
           HabitType.boolean,
+      mode: $enumDecodeNullable(_$HabitModeEnumMap, json['mode']) ??
+          HabitMode.normal,
+      customUnit: json['customUnit'] as String? ?? '',
+      amountPerTap: (json['amountPerTap'] as num?)?.toInt() ?? 1,
+      hasDailyGoal: json['hasDailyGoal'] as bool? ?? true,
       targetCount: (json['targetCount'] as num?)?.toInt() ?? 1,
       createdAt: DateTime.parse(json['createdAt'] as String),
       updatedAt: DateTime.parse(json['updatedAt'] as String),
       isArchived: json['isArchived'] as bool? ?? false,
       reminderTime: json['reminderTime'] as String?,
       isReminderEnabled: json['isReminderEnabled'] as bool? ?? false,
+      alarmEnabled: json['alarmEnabled'] as bool? ?? false,
+      alarmSoundUri: json['alarmSoundUri'] as String?,
       scheduleType: json['scheduleType'] as String? ?? 'daily',
       scheduleTargetCount: (json['scheduleTargetCount'] as num?)?.toInt() ?? 1,
       scheduleIntervalDays:
@@ -43,12 +50,18 @@ Map<String, dynamic> _$$HabitImplToJson(_$HabitImpl instance) =>
       'color': _$HabitColorEnumMap[instance.color]!,
       'frequency': _$HabitFrequencyEnumMap[instance.frequency]!,
       'habitType': _$HabitTypeEnumMap[instance.habitType]!,
+      'mode': _$HabitModeEnumMap[instance.mode]!,
+      'customUnit': instance.customUnit,
+      'amountPerTap': instance.amountPerTap,
+      'hasDailyGoal': instance.hasDailyGoal,
       'targetCount': instance.targetCount,
       'createdAt': instance.createdAt.toIso8601String(),
       'updatedAt': instance.updatedAt.toIso8601String(),
       'isArchived': instance.isArchived,
       'reminderTime': instance.reminderTime,
       'isReminderEnabled': instance.isReminderEnabled,
+      'alarmEnabled': instance.alarmEnabled,
+      'alarmSoundUri': instance.alarmSoundUri,
       'scheduleType': instance.scheduleType,
       'scheduleTargetCount': instance.scheduleTargetCount,
       'scheduleIntervalDays': instance.scheduleIntervalDays,
@@ -77,4 +90,10 @@ const _$HabitTypeEnumMap = {
   HabitType.boolean: 'boolean',
   HabitType.numeric: 'numeric',
   HabitType.timer: 'timer',
+};
+
+const _$HabitModeEnumMap = {
+  HabitMode.normal: 'normal',
+  HabitMode.avoid: 'avoid',
+  HabitMode.custom: 'custom',
 };

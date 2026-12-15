@@ -126,6 +126,22 @@ public class ReminderSchedulerTest {
     }
 
     @Test
+    public void optedInHabitUsesAlarmClockWhenExactAlarmsAreAllowed() {
+        AlarmManager alarmManager = context.getSystemService(AlarmManager.class);
+        ShadowAlarmManager.setCanScheduleExactAlarms(true);
+        HabitEntity habit = habit("ringing", "daily", "15:00", true, false);
+        habit.alarmEnabled = true;
+
+        scheduler.scheduleForHabit(habit, settingsRepository);
+
+        AlarmManager.AlarmClockInfo alarm = alarmManager.getNextAlarmClock();
+        assertNotNull(alarm);
+        assertEquals(Instant.parse("2026-01-31T15:00:00Z").toEpochMilli(), alarm.getTriggerTime());
+        scheduler.cancelHabitReminder(habit.id);
+        assertNull(alarmManager.getNextAlarmClock());
+    }
+
+    @Test
     public void reconcileRemindersSchedulesOnlyEnabledActiveHabits() {
         AlarmManager am = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
         ShadowAlarmManager shadowAm = Shadows.shadowOf(am);

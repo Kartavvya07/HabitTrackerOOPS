@@ -14,6 +14,7 @@ public class SettingsRepository {
     public static final String PREFS_NAME = "habit_tracker_settings";
     public static final String KEY_VACATION_MODE = "vacation_mode_enabled";
     public static final String KEY_LEGACY_IMPORT_DONE = "legacy_drift_import_done";
+    private static final String KEY_INTRO_COMPLETE = "intro_complete";
 
     private final SharedPreferences prefs;
     @Nullable
@@ -42,6 +43,14 @@ public class SettingsRepository {
 
     public boolean isLegacyImportDone() {
         return prefs.getBoolean(KEY_LEGACY_IMPORT_DONE, false);
+    }
+
+    public boolean isIntroComplete() {
+        return prefs.getBoolean(KEY_INTRO_COMPLETE, false);
+    }
+
+    public void completeIntro() {
+        prefs.edit().putBoolean(KEY_INTRO_COMPLETE, true).apply();
     }
 
     public void setLegacyImportDone(boolean done) {
