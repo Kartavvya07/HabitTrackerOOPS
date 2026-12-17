@@ -31,13 +31,50 @@ void main() {
 
   testWidgets('Saved preset restores duration and break', (t) async {
     await open(t);
-    await tap(t, find.text('45 min'));
+    final dial = t.getRect(find.byKey(const Key('focus-dial')));
+    await t.tapAt(dial.centerRight - const Offset(18, 0));
+    await t.pump();
+    expect(find.text('45:00'), findsOneWidget);
     await tap(t, find.text('Save timer'));
-    await tap(t, find.text('15 min').first);
+    await tap(t, find.text('45:00'));
+    await t.enterText(find.byType(TextField), '15');
+    await tap(t, find.text('Set'));
     await tap(t, find.byTooltip('Saved timers'));
     await tap(t, find.textContaining('Pomodoro · 45'));
     expect(find.text('45:00'), findsOneWidget);
   });
+  testWidgets('Pomodoro dial drags and accepts typed focus and break lengths',
+      (t) async {
+    await open(t);
+    expect(find.text('Timer'), findsNothing);
+    expect(find.text('Flowtime'), findsNothing);
+    expect(find.text('25 min'), findsNothing);
+    final dial = t.getRect(find.byKey(const Key('focus-dial')));
+    final gesture =
+        await t.startGesture(dial.centerRight - const Offset(18, 0));
+    await gesture.moveBy(const Offset(-12, 55));
+    await t.pump();
+    await gesture.moveTo(dial.bottomCenter - const Offset(0, 18));
+    await gesture.up();
+    await t.pumpAndSettle();
+    expect(find.text('90:00'), findsOneWidget);
+    await tap(t, find.text('90:00'));
+    await t.enterText(find.byType(TextField), '181');
+    await t.pump();
+    expect(
+        t
+            .widget<FilledButton>(find.widgetWithText(FilledButton, 'Set'))
+            .onPressed,
+        isNull);
+    await t.enterText(find.byType(TextField), '35');
+    await t.pump();
+    await tap(t, find.text('Set'));
+    await tap(t, find.textContaining('Break'));
+    await t.enterText(find.byType(TextField), '7');
+    await tap(t, find.text('Set'));
+    expect(find.textContaining('35 + 7 min'), findsOneWidget);
+  });
+
   testWidgets('Pause, resume, extend and log focus only', (t) async {
     await open(t);
     await tap(t, find.textContaining('Start session'));

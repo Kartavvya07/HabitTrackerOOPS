@@ -36,4 +36,5 @@ flutter:
   uses-material-design: true
   assets:
     - assets/focus.png
+    - assets/focus-day.png
     - assets/onboarding/lake-trail.webp

@@ -37,7 +37,9 @@ void main() {
     expect(await repo.isVacationModeEnabled(), isTrue);
     expect(find.textContaining('Streaks are frozen'), findsNothing);
     await tap(find.text('Focus'));
-    await tap(find.text('45 min'));
+    await tap(find.text('25:00'));
+    await t.enterText(find.byType(TextField), '45');
+    await tap(find.text('Set'));
     await tap(find.text('Profile'));
     expect(filter, findsOneWidget);
     await tap(find.text('Edit profile'));

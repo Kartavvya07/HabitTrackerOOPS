@@ -42,7 +42,7 @@ class _SessionState extends State<_Session> {
     ticker = Timer.periodic(const Duration(seconds: 1), (timer) {
       setState(() {
         elapsed = previous + timer.tick;
-        if (config.flow || elapsed < length) return;
+        if (elapsed < length) return;
         timer.cancel();
         ticker = null;
         SystemSound.play(SystemSoundType.alert);
@@ -50,12 +50,6 @@ class _SessionState extends State<_Session> {
           final overrun = elapsed - length;
           elapsed = length;
           if (!onBreak) record(overrun);
-          if (!config.pomo) {
-            final route = ModalRoute.of(context)!;
-            Navigator.popUntil(context, (candidate) => candidate == route);
-            Navigator.pop(context);
-            return;
-          }
           if (onBreak) round++;
           onBreak = !onBreak;
           length = initial;
@@ -74,7 +68,7 @@ class _SessionState extends State<_Session> {
   void record([int overrun = 0]) {
     if (elapsed > 0) {
       unawaited(config.request('record', {
-        'mode': config.mode,
+        'mode': _mode,
         'label': config.label,
         'seconds': elapsed,
         'ended': DateTime.now().millisecondsSinceEpoch - overrun * 1000
@@ -84,7 +78,7 @@ class _SessionState extends State<_Session> {
 
   void stop() {
     ticker?.cancel();
-    if (!onBreak && !(config.pomo && config.fullOnly)) record();
+    if (!onBreak && !config.fullOnly) record();
     Navigator.pop(context);
   }
 
@@ -113,7 +107,11 @@ class _SessionState extends State<_Session> {
 
   @override
   Widget build(BuildContext context) {
-    final time = clockText(config.flow ? elapsed : length - elapsed);
+    final colors = Theme.of(context).colorScheme;
+    final dark = colors.brightness == Brightness.dark;
+    final ink = colors.onSurface;
+    final glass = colors.surface.withValues(alpha: dark ? .76 : .88);
+    final time = clockText(length - elapsed);
     final phase = onBreak ? 'Break' : 'Focus';
     final action = running
         ? 'Pause'
@@ -127,126 +125,153 @@ class _SessionState extends State<_Session> {
         },
         child: Scaffold(
           body: Container(
-            decoration: const BoxDecoration(
+              decoration: BoxDecoration(
                 image: DecorationImage(
-                    image: AssetImage('assets/focus.png'),
-                    fit: BoxFit.cover,
-                    colorFilter:
-                        ColorFilter.mode(Colors.black38, BlendMode.darken))),
-            child: SafeArea(
-                child: LayoutBuilder(
-                    builder: (ctx, box) => SingleChildScrollView(
-                        child: ConstrainedBox(
-                            constraints:
-                                BoxConstraints(minHeight: box.maxHeight),
-                            child: IntrinsicHeight(
-                                child: Column(children: [
-                              ListTile(
-                                  leading: IconButton(
-                                      tooltip: 'End session',
-                                      onPressed: stop,
-                                      icon:
-                                          const Icon(Icons.arrow_back_ios_new)),
-                                  title: Text(phase,
-                                      style: const TextStyle(
-                                          fontSize: 22,
-                                          fontWeight: FontWeight.w900)),
-                                  subtitle: Text([
-                                    if (!config.flow) '${length ~/ 60} min',
-                                    if (config.pomo) 'Round $round',
-                                    if (config.label != 'Free session')
-                                      config.label
-                                  ].join('  ·  '))),
-                              const Spacer(flex: 5),
-                              Padding(
-                                  padding: const EdgeInsets.symmetric(
-                                      horizontal: 38, vertical: 30),
-                                  child: Semantics(
-                                      label: '$phase $time',
-                                      child: AspectRatio(
-                                          aspectRatio:
-                                              (time.length * 6 - 3) / 7,
-                                          child: CustomPaint(
-                                              painter: _Digits(time))))),
-                              const Spacer(flex: 4),
-                              if (!config.flow)
-                                TextButton(
-                                    style: TextButton.styleFrom(
-                                        backgroundColor: Colors.white12,
-                                        foregroundColor: Colors.white),
-                                    onPressed: () =>
-                                        setState(() => length += 60),
-                                    child: const Text('+1 min')),
-                              const SizedBox(height: 12),
-                              Row(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  children: [
-                                    IconButton.filled(
-                                        tooltip: 'Restart round',
-                                        style: IconButton.styleFrom(
-                                            backgroundColor: Colors.white24,
-                                            foregroundColor: Colors.white,
-                                            minimumSize: const Size.square(52)),
-                                        onPressed: () => setState(() {
-                                              ticker?.cancel();
-                                              ticker = null;
-                                              elapsed = 0;
-                                              length = initial;
-                                              start();
-                                            }),
-                                        icon: const Icon(Icons.restart_alt)),
-                                    const SizedBox(width: 12),
-                                    Flexible(
-                                        child: FilledButton.icon(
-                                            style: FilledButton.styleFrom(
-                                                backgroundColor: Colors.white24,
-                                                foregroundColor: Colors.white,
+                  image: AssetImage(
+                      dark ? 'assets/focus.png' : 'assets/focus-day.png'),
+                  fit: BoxFit.cover,
+                ),
+              ),
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [
+                        glass,
+                        colors.surface.withValues(alpha: .12),
+                        colors.surface.withValues(alpha: .28),
+                        glass
+                      ],
+                      stops: const [
+                        0,
+                        .26,
+                        .65,
+                        1
+                      ]),
+                ),
+                child: SafeArea(
+                    child: LayoutBuilder(
+                        builder: (ctx, box) => SingleChildScrollView(
+                            child: ConstrainedBox(
+                                constraints:
+                                    BoxConstraints(minHeight: box.maxHeight),
+                                child: IntrinsicHeight(
+                                    child: Column(children: [
+                                  ListTile(
+                                      leading: IconButton(
+                                          tooltip: 'End session',
+                                          onPressed: stop,
+                                          icon: const Icon(
+                                              Icons.arrow_back_ios_new)),
+                                      title: Text(phase,
+                                          style: const TextStyle(
+                                              fontSize: 22,
+                                              fontWeight: FontWeight.w900)),
+                                      subtitle: Text([
+                                        '${length ~/ 60} min',
+                                        'Round $round',
+                                        if (config.label != 'Free session')
+                                          config.label
+                                      ].join('  ·  '))),
+                                  const Spacer(flex: 5),
+                                  Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 38, vertical: 30),
+                                      child: Semantics(
+                                          label: '$phase $time',
+                                          child: AspectRatio(
+                                              aspectRatio:
+                                                  (time.length * 6 - 3) / 7,
+                                              child: CustomPaint(
+                                                  painter:
+                                                      _Digits(time, ink))))),
+                                  const Spacer(flex: 4),
+                                  TextButton(
+                                      style: TextButton.styleFrom(
+                                          backgroundColor: glass,
+                                          foregroundColor: ink),
+                                      onPressed: () =>
+                                          setState(() => length += 60),
+                                      child: const Text('+1 min')),
+                                  const SizedBox(height: 12),
+                                  Row(
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.center,
+                                      children: [
+                                        IconButton.filled(
+                                            tooltip: 'Restart round',
+                                            style: IconButton.styleFrom(
+                                                backgroundColor: glass,
+                                                foregroundColor: ink,
                                                 minimumSize:
-                                                    const Size(136, 54)),
-                                            icon: Icon(running
-                                                ? Icons.pause
-                                                : Icons.play_arrow),
+                                                    const Size.square(52)),
                                             onPressed: () => setState(() {
-                                                  if (running) {
-                                                    ticker!.cancel();
-                                                    ticker = null;
-                                                  } else {
-                                                    start();
-                                                  }
+                                                  ticker?.cancel();
+                                                  ticker = null;
+                                                  elapsed = 0;
+                                                  length = initial;
+                                                  start();
                                                 }),
-                                            label: Text(action))),
-                                    const SizedBox(width: 12),
-                                    IconButton.filled(
-                                        tooltip: 'Stop',
-                                        style: IconButton.styleFrom(
-                                            backgroundColor: Colors.white24,
-                                            foregroundColor: Colors.white,
-                                            minimumSize: const Size.square(52)),
-                                        onPressed: stop,
-                                        icon: const Icon(Icons.stop_outlined)),
-                                  ]),
-                              const SizedBox(height: 18),
-                              for (final task in tasks.keys)
-                                CheckboxListTile(
-                                    value: tasks[task],
-                                    title: Text(task),
-                                    onChanged: (v) =>
-                                        setState(() => tasks[task] = v!)),
-                              TextButton.icon(
-                                  style: TextButton.styleFrom(
-                                      foregroundColor: Colors.white),
-                                  onPressed: addTask,
-                                  icon: const Icon(Icons.add),
-                                  label: const Text('List subtask')),
-                              const SizedBox(height: 28),
-                            ])))))),
-          ),
+                                            icon:
+                                                const Icon(Icons.restart_alt)),
+                                        const SizedBox(width: 12),
+                                        Flexible(
+                                            child: FilledButton.icon(
+                                                style: FilledButton.styleFrom(
+                                                    backgroundColor:
+                                                        colors.primary,
+                                                    foregroundColor:
+                                                        colors.onPrimary,
+                                                    minimumSize:
+                                                        const Size(136, 54)),
+                                                icon: Icon(running
+                                                    ? Icons.pause
+                                                    : Icons.play_arrow),
+                                                onPressed: () => setState(() {
+                                                      if (running) {
+                                                        ticker!.cancel();
+                                                        ticker = null;
+                                                      } else {
+                                                        start();
+                                                      }
+                                                    }),
+                                                label: Text(action))),
+                                        const SizedBox(width: 12),
+                                        IconButton.filled(
+                                            tooltip: 'Stop',
+                                            style: IconButton.styleFrom(
+                                                backgroundColor: glass,
+                                                foregroundColor: ink,
+                                                minimumSize:
+                                                    const Size.square(52)),
+                                            onPressed: stop,
+                                            icon: const Icon(
+                                                Icons.stop_outlined)),
+                                      ]),
+                                  const SizedBox(height: 18),
+                                  for (final task in tasks.keys)
+                                    CheckboxListTile(
+                                        value: tasks[task],
+                                        title: Text(task),
+                                        onChanged: (v) =>
+                                            setState(() => tasks[task] = v!)),
+                                  TextButton.icon(
+                                      style: TextButton.styleFrom(
+                                          foregroundColor: ink),
+                                      onPressed: addTask,
+                                      icon: const Icon(Icons.add),
+                                      label: const Text('List subtask')),
+                                  const SizedBox(height: 28),
+                                ])))))),
+              )),
         ));
   }
 }
 
 class _Digits extends CustomPainter {
-  const _Digits(this.time);
+  const _Digits(this.time, this.ink);
+  final Color ink;
   final String time;
   static const glyphs = [
     [14, 17, 17, 17, 17, 17, 14],
@@ -264,7 +289,7 @@ class _Digits extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final step = size.height / 7;
-    final paint = Paint()..color = Colors.white;
+    final paint = Paint()..color = ink;
     double x = step / 2;
     for (final char in time.split('')) {
       final colon = char == ':';
@@ -283,5 +308,5 @@ class _Digits extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_Digits old) => old.time != time;
+  bool shouldRepaint(_Digits old) => old.time != time || old.ink != ink;
 }
