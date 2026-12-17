@@ -56,7 +56,7 @@ class HabitActivityGrid extends ConsumerWidget {
       excludeSemantics: true,
       onTap: onTap,
       child: Material(
-        color: const Color(0xFFF6F7F2),
+        color: scheme.surfaceContainerLow,
         borderRadius: BorderRadius.circular(12),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
@@ -130,7 +130,7 @@ class _Cell extends StatelessWidget {
             HabitLogStatus.completed => const Color(0xFF31786D),
             HabitLogStatus.inProgress => const Color(0xFFECC59E),
             HabitLogStatus.relapsed => const Color(0xFFD38C78),
-            _ => const Color(0xFFE3EAE2),
+            _ => Theme.of(context).colorScheme.surfaceContainerHighest,
           };
     return Container(
       height: 12,
@@ -139,7 +139,8 @@ class _Cell extends StatelessWidget {
         color: color,
         borderRadius: BorderRadius.circular(3),
         border: day == selected
-            ? Border.all(color: const Color(0xFF17464F), width: 1.5)
+            ? Border.all(
+                color: Theme.of(context).colorScheme.onSurface, width: 1.5)
             : null,
       ),
     );

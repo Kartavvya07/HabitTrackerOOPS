@@ -378,7 +378,9 @@ class _HabitCardState extends ConsumerState<HabitCard> {
     };
 
     return Card(
-      color: Colors.white,
+      color: scheme.brightness == Brightness.dark
+          ? scheme.surfaceContainerLow
+          : Colors.white,
       elevation: 0,
       semanticContainer: false,
       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 7),
@@ -562,8 +564,9 @@ class _CompletionToggle extends StatelessWidget {
       label: actionLabel ?? 'Toggle ${habit.title} completion',
       child: IconButton.filledTonal(
         style: IconButton.styleFrom(
-          backgroundColor:
-              isCompleted ? const Color(0xFFDDEDE7) : const Color(0xFFF9E9DA),
+          backgroundColor: isCompleted
+              ? Theme.of(context).colorScheme.primaryContainer
+              : Theme.of(context).colorScheme.secondaryContainer,
           foregroundColor: Theme.of(context).colorScheme.primary,
           shape:
               RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),

@@ -13,7 +13,8 @@ String clockText(int seconds) =>
     '${(seconds ~/ 60).toString().padLeft(2, '0')}:${(seconds % 60).toString().padLeft(2, '0')}';
 
 class FocusScreen extends StatefulWidget {
-  const FocusScreen({super.key, required this.titles});
+  const FocusScreen({super.key, required this.titles, this.themeToggle});
+  final Widget? themeToggle;
   final List<String> titles;
   @override
   State<FocusScreen> createState() => _FocusScreenState();
@@ -175,6 +176,7 @@ class _FocusScreenState extends State<FocusScreen> {
   }
 
   Widget choices(BuildContext context, bool pause) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
     final values = pause ? [5, 10, 15] : [15, 25, 45, 60];
     final selected = pause ? rest : minutes;
     return Row(children: [
@@ -189,10 +191,16 @@ class _FocusScreenState extends State<FocusScreen> {
                       n == selected || n == 0 && !values.contains(selected);
                   return TextButton(
                       style: TextButton.styleFrom(
-                          backgroundColor:
-                              active ? const Color(0xff27183c) : panel,
-                          foregroundColor:
-                              active ? const Color(0xffbb94ff) : Colors.white70,
+                          backgroundColor: active
+                              ? (dark
+                                  ? const Color(0xff27183c)
+                                  : const Color(0xffeee6ff))
+                              : Theme.of(context).colorScheme.surfaceContainer,
+                          foregroundColor: active
+                              ? (dark
+                                  ? const Color(0xffbb94ff)
+                                  : const Color(0xff6020c0))
+                              : Theme.of(context).colorScheme.onSurface,
                           side: active
                               ? const BorderSide(color: purple, width: 1.5)
                               : null,
@@ -228,207 +236,221 @@ class _FocusScreenState extends State<FocusScreen> {
           avatar: value ? null : const Icon(Icons.add, size: 16));
 
   @override
-  Widget build(BuildContext context) => Theme(
-      data: ThemeData.dark().copyWith(
-        scaffoldBackgroundColor: const Color(0xff0e0e10),
-        colorScheme: ColorScheme.fromSeed(
-            seedColor: purple, brightness: Brightness.dark),
-        appBarTheme: const AppBarTheme(
-            backgroundColor: Colors.transparent,
-            surfaceTintColor: Colors.transparent),
-      ),
-      child: Builder(
-          builder: (ctx) => Scaffold(
-                appBar: AppBar(
-                    leading: const CloseButton(),
-                    title: const Text('Focus',
-                        style: TextStyle(
-                            fontSize: 26, fontWeight: FontWeight.w900)),
-                    actions: [
-                      for (final item in {
-                        'Saved timers': Icons.bookmarks_outlined,
-                        'Statistics': Icons.bar_chart_rounded,
-                        'History': Icons.history
-                      }.entries)
-                        IconButton(
-                            tooltip: item.key,
-                            icon: Icon(item.value),
-                            onPressed: () => library(ctx, item.key)),
-                    ]),
-                body: SafeArea(
-                    child: Center(
-                        child: ConstrainedBox(
-                            constraints: const BoxConstraints(maxWidth: 480),
-                            child: ListView(
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 14, vertical: 10),
-                                children: [
-                                  Center(
-                                      child: SizedBox.square(
-                                          dimension: math.min(
-                                              260,
-                                              MediaQuery.sizeOf(ctx).width *
-                                                  .64),
-                                          child: CustomPaint(
-                                              painter: _Dial(
-                                                  flow ? 0 : minutes / 120),
-                                              child: Column(
-                                                  mainAxisAlignment:
-                                                      MainAxisAlignment.center,
-                                                  children: [
-                                                    FittedBox(
-                                                        child: Text(
-                                                            clockText(flow
-                                                                ? 0
-                                                                : minutes * 60),
-                                                            style: const TextStyle(
-                                                                fontSize: 50,
-                                                                fontWeight:
-                                                                    FontWeight
-                                                                        .w900))),
-                                                    Text(
-                                                        pomo
-                                                            ? 'Break · $rest min'
-                                                            : flow
-                                                                ? 'Count up'
-                                                                : 'Countdown',
-                                                        style: const TextStyle(
-                                                            color:
-                                                                Colors.white70,
-                                                            fontWeight:
-                                                                FontWeight
-                                                                    .w700)),
-                                                  ])))),
-                                  if (!flow)
+  Widget build(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final colors = ColorScheme.fromSeed(
+        seedColor: purple, brightness: Theme.of(context).brightness);
+    return Theme(
+        data: ThemeData(
+          colorScheme: colors,
+          scaffoldBackgroundColor:
+              dark ? const Color(0xff0e0e10) : colors.surface,
+          appBarTheme: const AppBarTheme(
+              backgroundColor: Colors.transparent,
+              surfaceTintColor: Colors.transparent),
+        ),
+        child: Builder(
+            builder: (ctx) => Scaffold(
+                  appBar: AppBar(
+                      automaticallyImplyLeading: false,
+                      title: const Text('Focus',
+                          style: TextStyle(
+                              fontSize: 26, fontWeight: FontWeight.w900)),
+                      actions: [
+                        if (widget.themeToggle != null) widget.themeToggle!,
+                        for (final item in {
+                          'Saved timers': Icons.bookmarks_outlined,
+                          'Statistics': Icons.bar_chart_rounded,
+                          'History': Icons.history
+                        }.entries)
+                          IconButton(
+                              tooltip: item.key,
+                              icon: Icon(item.value),
+                              onPressed: () => library(ctx, item.key)),
+                      ]),
+                  body: SafeArea(
+                      child: Center(
+                          child: ConstrainedBox(
+                              constraints: const BoxConstraints(maxWidth: 480),
+                              child: ListView(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 14, vertical: 10),
+                                  children: [
                                     Center(
-                                        child: OutlinedButton.icon(
-                                            onPressed: save,
-                                            icon: const Icon(
-                                                Icons.bookmark_add_outlined,
-                                                size: 18),
-                                            label: const Text('Save timer'))),
-                                  const SizedBox(height: 8),
-                                  DecoratedBox(
-                                      decoration: BoxDecoration(
-                                          color: panel,
-                                          borderRadius:
-                                              BorderRadius.circular(16)),
-                                      child: Row(children: [
-                                        for (final m in [
-                                          'Timer',
-                                          'Pomodoro',
-                                          'Flowtime'
-                                        ])
-                                          Expanded(
-                                              child: TextButton(
-                                                  style: TextButton.styleFrom(
-                                                      padding:
-                                                          const EdgeInsets.symmetric(
-                                                              horizontal: 4),
-                                                      backgroundColor: mode == m
-                                                          ? purple
-                                                          : null,
-                                                      foregroundColor:
-                                                          Colors.white,
-                                                      shape: RoundedRectangleBorder(
-                                                          borderRadius:
-                                                              BorderRadius.circular(
-                                                                  13))),
-                                                  onPressed: () =>
-                                                      setState(() => mode = m),
-                                                  child: FittedBox(
-                                                      child:
-                                                          Text(m, style: const TextStyle(fontWeight: FontWeight.bold))))),
-                                      ])),
-                                  const SizedBox(height: 10),
-                                  if (!flow) choices(ctx, false),
-                                  if (pomo) ...[
+                                        child: SizedBox.square(
+                                            dimension: math.min(
+                                                260,
+                                                MediaQuery.sizeOf(ctx).width *
+                                                    .64),
+                                            child: CustomPaint(
+                                                painter: _Dial(
+                                                    flow ? 0 : minutes / 120,
+                                                    dark),
+                                                child: Column(
+                                                    mainAxisAlignment:
+                                                        MainAxisAlignment
+                                                            .center,
+                                                    children: [
+                                                      FittedBox(
+                                                          child: Text(
+                                                              clockText(flow
+                                                                  ? 0
+                                                                  : minutes *
+                                                                      60),
+                                                              style: const TextStyle(
+                                                                  fontSize: 50,
+                                                                  fontWeight:
+                                                                      FontWeight
+                                                                          .w900))),
+                                                      Text(
+                                                          pomo
+                                                              ? 'Break · $rest min'
+                                                              : flow
+                                                                  ? 'Count up'
+                                                                  : 'Countdown',
+                                                          style: TextStyle(
+                                                              color: colors
+                                                                  .onSurfaceVariant,
+                                                              fontWeight:
+                                                                  FontWeight
+                                                                      .w700)),
+                                                    ])))),
+                                    if (!flow)
+                                      Center(
+                                          child: OutlinedButton.icon(
+                                              onPressed: save,
+                                              icon: const Icon(
+                                                  Icons.bookmark_add_outlined,
+                                                  size: 18),
+                                              label: const Text('Save timer'))),
                                     const SizedBox(height: 8),
-                                    choices(ctx, true),
-                                    Wrap(
-                                        alignment: WrapAlignment.center,
-                                        spacing: 6,
-                                        children: [
-                                          option('Long break', longRest,
-                                              (v) => longRest = v),
-                                          option('Auto-start', autoNext,
-                                              (v) => autoNext = v),
-                                          option('Only count full rounds',
-                                              fullOnly, (v) => fullOnly = v),
-                                        ]),
-                                    if (longRest)
-                                      Text(
-                                          '${math.max(15, rest * 3)} min after every fourth round',
-                                          textAlign: TextAlign.center),
-                                  ],
-                                  const SizedBox(height: 12),
-                                  ListTile(
-                                      tileColor: panel,
-                                      shape: RoundedRectangleBorder(
-                                          borderRadius:
-                                              BorderRadius.circular(18)),
-                                      leading: const Icon(Icons.timer_outlined,
-                                          color: Color(0xffb38bff)),
-                                      title: const Text(
-                                          'What are you focusing on?',
-                                          style: TextStyle(
-                                              fontSize: 13,
-                                              color: Colors.white70)),
-                                      subtitle: Text(label,
-                                          style: const TextStyle(
-                                              fontSize: 18,
-                                              fontWeight: FontWeight.bold)),
-                                      trailing: const Icon(Icons.unfold_more),
-                                      onTap: () async {
-                                        final choice =
-                                            await showModalBottomSheet<String>(
-                                                context: ctx,
-                                                builder: (sheet) => SafeArea(
-                                                        child: ListView(
-                                                            shrinkWrap: true,
-                                                            children: [
-                                                          for (final t in {
-                                                            'Free session',
-                                                            ...widget.titles
-                                                          })
-                                                            ListTile(
-                                                                title: Text(t),
-                                                                onTap: () =>
-                                                                    Navigator.pop(
-                                                                        sheet,
-                                                                        t))
-                                                        ])));
-                                        if (choice != null && mounted) {
-                                          setState(() => label = choice);
-                                        }
-                                      }),
-                                ])))),
-                bottomNavigationBar: SafeArea(
-                    child: Padding(
-                        padding: const EdgeInsets.all(14),
-                        child: FilledButton.icon(
-                            style: FilledButton.styleFrom(
-                                backgroundColor: purple,
-                                foregroundColor: Colors.white,
-                                minimumSize: const Size.fromHeight(56),
-                                shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(16))),
-                            onPressed: () => Navigator.push(
-                                ctx,
-                                MaterialPageRoute<void>(
-                                    builder: (_) => Theme(
-                                        data: Theme.of(ctx),
-                                        child: _Session(config: this)))),
-                            icon: const Icon(Icons.play_arrow_outlined),
-                            label: Text('Start session · $duration',
-                                style: const TextStyle(
-                                    fontSize: 17,
-                                    fontWeight: FontWeight.w800))))),
-              )));
+                                    DecoratedBox(
+                                        decoration: BoxDecoration(
+                                            color: dark
+                                                ? panel
+                                                : colors.surfaceContainer,
+                                            borderRadius:
+                                                BorderRadius.circular(16)),
+                                        child: Row(children: [
+                                          for (final m in [
+                                            'Timer',
+                                            'Pomodoro',
+                                            'Flowtime'
+                                          ])
+                                            Expanded(
+                                                child: TextButton(
+                                                    style: TextButton.styleFrom(
+                                                        padding: const EdgeInsets
+                                                            .symmetric(
+                                                            horizontal: 4),
+                                                        backgroundColor:
+                                                            mode == m
+                                                                ? purple
+                                                                : null,
+                                                        foregroundColor: mode == m
+                                                            ? Colors.white
+                                                            : colors.onSurface,
+                                                        shape: RoundedRectangleBorder(
+                                                            borderRadius:
+                                                                BorderRadius.circular(
+                                                                    13))),
+                                                    onPressed: () =>
+                                                        setState(() => mode = m),
+                                                    child: FittedBox(child: Text(m, style: const TextStyle(fontWeight: FontWeight.bold))))),
+                                        ])),
+                                    const SizedBox(height: 10),
+                                    if (!flow) choices(ctx, false),
+                                    if (pomo) ...[
+                                      const SizedBox(height: 8),
+                                      choices(ctx, true),
+                                      Wrap(
+                                          alignment: WrapAlignment.center,
+                                          spacing: 6,
+                                          children: [
+                                            option('Long break', longRest,
+                                                (v) => longRest = v),
+                                            option('Auto-start', autoNext,
+                                                (v) => autoNext = v),
+                                            option('Only count full rounds',
+                                                fullOnly, (v) => fullOnly = v),
+                                          ]),
+                                      if (longRest)
+                                        Text(
+                                            '${math.max(15, rest * 3)} min after every fourth round',
+                                            textAlign: TextAlign.center),
+                                    ],
+                                    const SizedBox(height: 12),
+                                    ListTile(
+                                        tileColor: panel,
+                                        shape: RoundedRectangleBorder(
+                                            borderRadius:
+                                                BorderRadius.circular(18)),
+                                        leading: Icon(Icons.timer_outlined,
+                                            color: colors.primary),
+                                        title: Text('What are you focusing on?',
+                                            style: TextStyle(
+                                                fontSize: 13,
+                                                color:
+                                                    colors.onSurfaceVariant)),
+                                        subtitle: Text(label,
+                                            style: const TextStyle(
+                                                fontSize: 18,
+                                                fontWeight: FontWeight.bold)),
+                                        trailing: const Icon(Icons.unfold_more),
+                                        onTap: () async {
+                                          final choice =
+                                              await showModalBottomSheet<
+                                                      String>(
+                                                  context: ctx,
+                                                  builder: (sheet) => SafeArea(
+                                                          child: ListView(
+                                                              shrinkWrap: true,
+                                                              children: [
+                                                            for (final t in {
+                                                              'Free session',
+                                                              ...widget.titles
+                                                            })
+                                                              ListTile(
+                                                                  title:
+                                                                      Text(t),
+                                                                  onTap: () =>
+                                                                      Navigator.pop(
+                                                                          sheet,
+                                                                          t))
+                                                          ])));
+                                          if (choice != null && mounted) {
+                                            setState(() => label = choice);
+                                          }
+                                        }),
+                                  ])))),
+                  bottomNavigationBar: SafeArea(
+                      child: Padding(
+                          padding: const EdgeInsets.all(14),
+                          child: FilledButton.icon(
+                              style: FilledButton.styleFrom(
+                                  backgroundColor: purple,
+                                  foregroundColor: Colors.white,
+                                  minimumSize: const Size.fromHeight(56),
+                                  shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(16))),
+                              onPressed: () => Navigator.push(
+                                  ctx,
+                                  MaterialPageRoute<void>(
+                                      builder: (_) => Theme(
+                                          data: ThemeData.dark(),
+                                          child: _Session(config: this)))),
+                              icon: const Icon(Icons.play_arrow_outlined),
+                              label: Text('Start session · $duration',
+                                  style: const TextStyle(
+                                      fontSize: 17,
+                                      fontWeight: FontWeight.w800))))),
+                )));
+  }
 }
 
 class _Dial extends CustomPainter {
-  _Dial(this.fraction);
+  _Dial(this.fraction, this.dark);
+  final bool dark;
   final double fraction;
   @override
   void paint(Canvas canvas, Size size) {
@@ -437,7 +459,7 @@ class _Dial extends CustomPainter {
       ..style = PaintingStyle.stroke
       ..strokeCap = StrokeCap.round
       ..strokeWidth = 13
-      ..color = Colors.white10;
+      ..color = dark ? Colors.white10 : Colors.black12;
     canvas.drawCircle(c, r, pen);
     const start = -math.pi / 2;
     final sweep = 2 * math.pi * fraction.clamp(0, 1);
@@ -445,7 +467,7 @@ class _Dial extends CustomPainter {
         pen..color = purple);
     pen
       ..strokeWidth = 1.5
-      ..color = Colors.white24;
+      ..color = dark ? Colors.white24 : Colors.black38;
     for (int i = 0; i < 60; i++) {
       final a = i * math.pi / 30;
       canvas.drawLine(c + Offset.fromDirection(a, r - 15),
@@ -457,5 +479,5 @@ class _Dial extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_Dial old) => old.fraction != fraction;
+  bool shouldRepaint(_Dial old) => old.fraction != fraction || old.dark != dark;
 }

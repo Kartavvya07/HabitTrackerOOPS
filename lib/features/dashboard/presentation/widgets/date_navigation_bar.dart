@@ -109,8 +109,13 @@ class _WeekDay extends StatelessWidget {
             padding: const EdgeInsets.symmetric(vertical: 6),
             shape:
                 RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-            backgroundColor:
-                selected ? const Color(0xFFF4C391) : const Color(0xFFF5EEE3),
+            backgroundColor: theme.brightness == Brightness.dark
+                ? (selected
+                    ? theme.colorScheme.primaryContainer
+                    : theme.colorScheme.surfaceContainerHigh)
+                : selected
+                    ? const Color(0xFFF4C391)
+                    : const Color(0xFFF5EEE3),
             foregroundColor: selected
                 ? theme.colorScheme.onPrimaryContainer
                 : theme.colorScheme.onSurface,

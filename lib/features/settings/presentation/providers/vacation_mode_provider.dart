@@ -27,7 +27,7 @@ class _TestVacationModeRepository implements VacationModeRepository {
 bool _isTestEnvironment() {
   try {
     final binding = ServicesBinding.instance.runtimeType.toString();
-    return binding.contains('Test') || binding.contains('Binding');
+    return binding.contains('TestWidgetsFlutterBinding');
   } catch (_) {
     return true;
   }

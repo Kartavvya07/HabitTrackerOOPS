@@ -202,7 +202,7 @@ class _CreateHabitScreenState extends ConsumerState<CreateHabitScreen> {
                   const SizedBox(height: 22),
                   Text(_headings[_step],
                       style: theme.textTheme.headlineMedium?.copyWith(
-                          color: const Color(0xFF16454F),
+                          color: theme.colorScheme.onSurface,
                           fontWeight: FontWeight.w800)),
                   const SizedBox(height: 6),
                   Text(_descriptions[_step], style: theme.textTheme.bodyMedium),

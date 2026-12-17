@@ -45,6 +45,22 @@ public class SettingsRepository {
         return prefs.getBoolean(KEY_LEGACY_IMPORT_DONE, false);
     }
 
+    public boolean isDarkMode() {
+        return prefs.getBoolean("dark_mode", false);
+    }
+
+    public void setDarkMode(boolean dark) {
+        prefs.edit().putBoolean("dark_mode", dark).apply();
+    }
+
+    public String getProfileName() {
+        return prefs.getString("profile_name", "");
+    }
+
+    public void setProfileName(@NonNull String name) {
+        prefs.edit().putString("profile_name", name.trim()).apply();
+    }
+
     public boolean isIntroComplete() {
         return prefs.getBoolean(KEY_INTRO_COMPLETE, false);
     }

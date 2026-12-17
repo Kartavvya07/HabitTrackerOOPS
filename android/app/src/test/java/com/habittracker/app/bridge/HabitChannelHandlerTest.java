@@ -85,6 +85,19 @@ public class HabitChannelHandlerTest {
     }
 
     @Test
+    public void appearanceAndProfileSurviveReopeningSettings() {
+        settingsRepository.setDarkMode(true);
+        settingsRepository.setProfileName("  Sam  ");
+        settingsRepository.setVacationModeEnabled(true);
+        SettingsRepository reopened = new SettingsRepository(ApplicationProvider.getApplicationContext());
+        assertTrue(reopened.isDarkMode());
+        assertEquals("Sam", reopened.getProfileName());
+        assertTrue(reopened.isVacationModeEnabled());
+        reopened.setVacationModeEnabled(false);
+        assertTrue(reopened.isDarkMode());
+    }
+
+    @Test
     public void exportBackupToFileDelegatesSuggestedFileNameAndJson() {
         habitRepository.createHabit(new HabitEntity(
                 "h1", "Walk", "", "check", "blue", "daily", "boolean",

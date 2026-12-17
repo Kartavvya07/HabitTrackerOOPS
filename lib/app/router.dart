@@ -1,5 +1,5 @@
 import 'package:go_router/go_router.dart';
-import '../features/dashboard/presentation/screens/dashboard_screen.dart';
+import 'home.dart';
 import '../features/habits/domain/entities/habit.dart';
 import '../features/habits/presentation/screens/archived_habits_screen.dart';
 import '../features/habits/presentation/screens/create_habit_screen.dart';
@@ -13,7 +13,7 @@ final goRouter = GoRouter(
   routes: [
     GoRoute(
       path: '/',
-      builder: (context, state) => const DashboardScreen(),
+      builder: (context, state) => const Home(),
     ),
     GoRoute(
       path: '/create-habit',

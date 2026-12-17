@@ -204,6 +204,16 @@ public class HabitChannelHandler implements
     @Nullable
     private Object dispatch(@NonNull MethodCall call) {
         switch (call.method) {
+            case "isDarkMode":
+                return settingsRepository.isDarkMode();
+            case "setDarkMode":
+                settingsRepository.setDarkMode(Boolean.TRUE.equals(call.argument("enabled")));
+                return null;
+            case "getProfileName":
+                return settingsRepository.getProfileName();
+            case "setProfileName":
+                settingsRepository.setProfileName(call.argument("name"));
+                return null;
             case "isIntroComplete":
                 return settingsRepository.isIntroComplete();
             case "completeIntro":

@@ -11,7 +11,6 @@ import '../providers/dashboard_state.dart';
 import '../widgets/date_navigation_bar.dart';
 import '../widgets/habit_card.dart';
 
-
 /// The main Dashboard screen displaying the user's habit feed.
 /// Observes [dashboardProvider] only and renders presentation states.
 class DashboardScreen extends ConsumerWidget {
@@ -181,13 +180,13 @@ class _DashboardEmptyView extends StatelessWidget {
   }
 }
 
-class _DashboardLoadedView extends StatelessWidget {
+class _DashboardLoadedView extends ConsumerWidget {
   final List<Habit> habits;
 
   const _DashboardLoadedView({required this.habits});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
 
     return ListView.builder(
@@ -205,7 +204,6 @@ class _DashboardLoadedView extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 22,
                       fontWeight: FontWeight.w800,
-
                     )),
               ),
             ],
