@@ -1,4 +1,4 @@
-"""Convert a consistent Room v4 snapshot to a MySQL 8 SQL file."""
+"""Convert a consistent Room v5 snapshot to a MySQL 8 SQL file."""
 
 import argparse
 import json
@@ -8,7 +8,7 @@ from pathlib import Path
 
 
 HERE = Path(__file__).resolve().parent
-SCHEMA = HERE.parents[1] / "android/app/schemas/com.habittracker.app.data.db.AppDatabase/4.json"
+SCHEMA = HERE.parents[1] / "android/app/schemas/com.habittracker.app.data.db.AppDatabase/5.json"
 
 
 def literal(column, value):
@@ -27,8 +27,8 @@ def literal(column, value):
 
 def export(db, output):
     db.execute("BEGIN")
-    if db.execute("PRAGMA user_version").fetchone()[0] != 4:
-        raise ValueError("Open the database in the Room v4 app before exporting")
+    if db.execute("PRAGMA user_version").fetchone()[0] != 5:
+        raise ValueError("Open the database in the Room v5 app before exporting")
     if db.execute("PRAGMA foreign_key_check").fetchone():
         raise ValueError("Source contains broken foreign keys")
     entities = json.loads(SCHEMA.read_text(encoding="utf-8"))["database"]["entities"]

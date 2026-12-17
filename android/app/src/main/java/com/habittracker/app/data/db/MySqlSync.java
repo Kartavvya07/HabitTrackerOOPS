@@ -23,7 +23,7 @@ import java.util.function.Consumer;
 
 /** A single paired user's Room cache and MySQL database. */
 public final class MySqlSync {
-    private static final String[] TABLES = {"habits", "habit_logs", "habit_schedules"};
+    private static final String[] TABLES = {"habits", "habit_logs", "habit_schedules", "focus_presets", "focus_sessions"};
     private static final int LIMIT = 16 * 1024 * 1024;
     private static MySqlSync instance;
     private final ScheduledExecutorService worker = Executors.newSingleThreadScheduledExecutor();
@@ -95,6 +95,11 @@ public final class MySqlSync {
         } catch (IllegalArgumentException invalid) { return false; }
     }
 
+    private static boolean empty(JSONObject data) throws Exception {
+        for (String table : TABLES) if (data.getJSONArray(table).length() > 0) return false;
+        return true;
+    }
+
     private void sync() {
         if (!prefs.contains("url")) return;
         try {
@@ -104,14 +109,14 @@ public final class MySqlSync {
             String remoteHash = hash(remote);
             String base = prefs.getString("base", null);
             if (!localHash.equals(remoteHash)) {
-                boolean upload = base == null ? remote.getJSONArray("habits").length() == 0
+                boolean upload = base == null ? empty(remote)
                         : remoteHash.equals(base);
-                boolean download = base == null ? local.getJSONArray("habits").length() == 0
+                boolean download = base == null ? empty(local)
                         : localHash.equals(base);
                 if (upload) {
                     remoteHash = hash(request(local));
                     if (!localHash.equals(remoteHash)) throw new IOException();
-                } else if (download && remote.getJSONArray("habits").length() > 0) {
+                } else if (download && !empty(remote)) {
                     restore(localHash, remote);
                 } else {
                     message("Conflicting histories. Sync paused. Both copies are preserved.");
@@ -130,7 +135,7 @@ public final class MySqlSync {
     private void message(String value) { prefs.edit().putString("message", value).apply(); }
 
     private JSONObject snapshot() throws Exception {
-        JSONObject data = new JSONObject().put("version", 4);
+        JSONObject data = new JSONObject().put("version", 5);
         for (String table : TABLES) {
             JSONArray rows = new JSONArray();
             try (Cursor cursor = db.getOpenHelper().getReadableDatabase()
@@ -152,9 +157,11 @@ public final class MySqlSync {
     }
 
     private static String hash(JSONObject data) throws Exception {
-        if (data.getInt("version") != 4) throw new IOException();
+        if (data.getInt("version") != 5) throw new IOException();
         MessageDigest digest = MessageDigest.getInstance("SHA-256");
         for (String table : TABLES) {
+            // Preserve the v4 baseline until the first focus row is added.
+            if (table.startsWith("focus_") && data.getJSONArray(table).length() == 0) continue;
             digest.update(table.getBytes(StandardCharsets.UTF_8));
             JSONArray rows = data.getJSONArray(table);
             for (int i = 0; i < rows.length(); i++) {
@@ -175,6 +182,8 @@ public final class MySqlSync {
             JSONObject current = snapshot();
             if (!hash(current).equals(expected)) throw new IOException();
             SupportSQLiteDatabase sql = db.getOpenHelper().getWritableDatabase();
+            sql.delete("focus_sessions", null, null);
+            sql.delete("focus_presets", null, null);
             sql.delete("habits", null, null);
             for (String table : TABLES) {
                 JSONArray rows = data.getJSONArray(table);

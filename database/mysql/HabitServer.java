@@ -11,7 +11,7 @@ import org.json.*;
 
 /** One private database per installation. Only this process writes the database. */
 public final class HabitServer {
-    private static final List<String> TABLES = List.of("habits", "habit_logs", "habit_schedules");
+    private static final List<String> TABLES = List.of("habits", "habit_logs", "habit_schedules", "focus_presets", "focus_sessions");
     private static final int LIMIT = 16 * 1024 * 1024;
     private static final String TOKEN = System.getenv("HABIT_TOKEN");
 
@@ -86,8 +86,10 @@ public final class HabitServer {
                 if (input == null) return before;
                 if (!tag(before).equals(expected)) return null;
                 JSONObject data = new JSONObject(new String(input, StandardCharsets.UTF_8));
-                if (data.getInt("version") != 4) throw new IllegalArgumentException();
+                if (data.getInt("version") != 5) throw new IllegalArgumentException();
                 try (Statement sql = db.createStatement()) {
+                    sql.executeUpdate("DELETE FROM focus_sessions");
+                    sql.executeUpdate("DELETE FROM focus_presets");
                     sql.executeUpdate("DELETE FROM habits");
                 }
                 for (String table : TABLES) insert(db, table, data.getJSONArray(table));
@@ -104,7 +106,7 @@ public final class HabitServer {
     }
 
     private static byte[] snapshot(Connection db) throws SQLException {
-        JSONObject data = new JSONObject().put("version", 4);
+        JSONObject data = new JSONObject().put("version", 5);
         for (String table : TABLES) {
             JSONArray rows = new JSONArray();
             try (Statement sql = db.createStatement();

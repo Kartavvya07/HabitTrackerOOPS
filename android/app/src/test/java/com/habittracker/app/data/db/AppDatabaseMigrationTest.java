@@ -31,9 +31,20 @@ public class AppDatabaseMigrationTest {
         AppDatabase migrated = Room.databaseBuilder(context, AppDatabase.class, name)
                 .allowMainThreadQueries()
                 .addMigrations(AppDatabase.MIGRATION_1_2, AppDatabase.MIGRATION_2_3,
-                        AppDatabase.MIGRATION_3_4)
+                        AppDatabase.MIGRATION_3_4, AppDatabase.MIGRATION_4_5)
                 .build();
         try {
+            FocusDao focus = migrated.focusDao();
+            FocusPreset preset = new FocusPreset();
+            preset.minutes = 25;
+            focus.save(preset);
+            focus.save(preset);
+            assertEquals(1, focus.presets().size());
+            assertEquals(25, focus.presets().get(0).minutes);
+            FocusSession session = new FocusSession();
+            session.seconds = 1500;
+            focus.save(session);
+            assertEquals(1500, focus.history().get(0).seconds);
             HabitEntity daily = migrated.habitDao().getHabitById("v1-daily");
             HabitEntity weekly = migrated.habitDao().getHabitById("v1-weekly");
             HabitEntity archived = migrated.habitDao().getHabitById("v1-monthly-archived");

@@ -1,3 +1,4 @@
+import '../../../../app/preferences.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -9,7 +10,7 @@ import '../providers/dashboard_provider.dart';
 import '../providers/dashboard_state.dart';
 import '../widgets/date_navigation_bar.dart';
 import '../widgets/habit_card.dart';
-import '../widgets/vacation_banner.dart';
+
 
 /// The main Dashboard screen displaying the user's habit feed.
 /// Observes [dashboardProvider] only and renders presentation states.
@@ -24,13 +25,15 @@ class DashboardScreen extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Habit Tracker'),
+        title: const FittedBox(
+            fit: BoxFit.scaleDown, child: Text('Habit Tracker')),
         titleTextStyle: theme.textTheme.titleLarge?.copyWith(
           fontWeight: FontWeight.w800,
-          color: const Color(0xFF183E46),
+          color: theme.colorScheme.onSurface,
         ),
         centerTitle: false,
         actions: [
+          const ThemeToggle(),
           IconButton(
             icon: const Icon(Icons.archive_outlined),
             tooltip: 'Archived Habits',
@@ -178,29 +181,20 @@ class _DashboardEmptyView extends StatelessWidget {
   }
 }
 
-class _DashboardLoadedView extends ConsumerWidget {
+class _DashboardLoadedView extends StatelessWidget {
   final List<Habit> habits;
 
   const _DashboardLoadedView({required this.habits});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final isVacationModeActive = ref.watch(vacationModeProvider);
+  Widget build(BuildContext context) {
     final theme = Theme.of(context);
 
     return ListView.builder(
       padding: const EdgeInsets.only(top: 4, bottom: 88),
-      itemCount: habits.length + 2,
+      itemCount: habits.length + 1,
       itemBuilder: (context, index) {
         if (index == 0) {
-          return VacationBanner(
-            isActive: isVacationModeActive,
-            onToggle: () {
-              ref.read(vacationModeProvider.notifier).toggleVacationMode();
-            },
-          );
-        }
-        if (index == 1) {
           return const Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -211,13 +205,13 @@ class _DashboardLoadedView extends ConsumerWidget {
                     style: TextStyle(
                       fontSize: 22,
                       fontWeight: FontWeight.w800,
-                      color: Color(0xFF183E46),
+
                     )),
               ),
             ],
           );
         }
-        final habit = habits[index - 2];
+        final habit = habits[index - 1];
         return Dismissible(
           key: ValueKey('dismissible-${habit.id}'),
           background: Container(

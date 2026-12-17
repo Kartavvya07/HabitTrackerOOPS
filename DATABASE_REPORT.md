@@ -18,13 +18,13 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File database/mysql/start.ps1
 
 Open **Settings → MySQL sync**, keep the USB address, enter the key and choose **Connect and sync**. The app uploads existing Room data to an empty server or restores server data onto an empty phone. Repeat the reverse command after reconnecting USB. For remote use, configure a trusted HTTPS reverse proxy forwarding to the API and enter its HTTPS origin on the phone. The proxy must preserve Authorization, If-Match and ETag and support PUT. Keep MySQL private.
 
-The API synchronizes all three tables as one snapshot up to 16 MiB. It uses a transaction and checks the prior snapshot's ETag before replacing data. Run a single API process as the only writer. Changes trigger sync while the app is running. Reopening the app or tapping **Sync now** also checks for changes. An interrupted request retries while the app runs. Settings and the alarm sound files stay on the device.
+The API synchronizes all five tables as one snapshot up to 16 MiB. It uses a transaction and checks the prior snapshot's ETag before replacing data. Run a single API process as the only writer. Changes trigger sync while the app is running. Reopening the app or tapping **Sync now** also checks for changes. An interrupted request retries while the app runs. Settings and the alarm sound files stay on the device.
 
 When both copies differ from the last shared state, or initial pairing finds two different populated copies, the app pauses and preserves both. A server emptied while the phone still has data also pauses downloads. There is no automatic conflict merge. Disconnecting forgets the pairing and baseline. Preserve both databases before manually reconciling conflicting histories. Keep the Windows credentials file private. The script protects it with Windows user credentials.
 
 ### Optional one-time SQL export
 
-The Android app currently reads and writes Room. The [MySQL schema](database/mysql/schema.sql) and [one-time converter](database/mysql/export_room.py) target a fresh MySQL 8.4 database for one installation. They preserve the three tables, including duplicate habit/day entries with distinct IDs. Android preferences and the audio files referenced by sound URIs stay on the device.
+The Android app currently reads and writes Room. The [MySQL schema](database/mysql/schema.sql) and [one-time converter](database/mysql/export_room.py) target a fresh MySQL 8.4 database for one installation. They preserve the five tables, including duplicate habit/day entries with distinct IDs. Android preferences and the audio files referenced by sound URIs stay on the device.
 
 1. Obtain a consistent SQLite snapshot of `habit_tracker_room.db` using SQLite's backup facility. Copying just the main file while the app is running can omit recent changes in the write-ahead log. Keep snapshots and generated SQL outside the repository because both contain personal data.
 2. From the repository root, run the following in PowerShell with Python 3 and a new output filename. The converter checks the Room version, columns and foreign keys, then writes the schema and data together.
@@ -40,21 +40,21 @@ The Android app currently reads and writes Room. The [MySQL schema](database/mys
    cmd.exe /c "mysql -u habit_admin -p habit_tracker < C:/private/habits.sql"
    ```
 
-4. Confirm the client exits successfully and compare the three expected and imported counts. Check a historical date and a changed schedule against the source. MySQL commits table creation separately from the data transaction. After a failed import, use a new empty database for the retry.
+4. Confirm the client exits successfully and compare the five expected and imported counts. Check a historical date and a changed schedule against the source. MySQL commits table creation separately from the data transaction. After a failed import, use a new empty database for the retry.
 
 The converter reads a snapshot once. Phone pairing handles ongoing synchronization directly and does not require this export.
 
 ### Current Android storage
 
-The Android application uses SQLite through AndroidX Room. Room version 4 is the schema version, and the on-device database file is `habit_tracker_room.db`. DAOs contain parameterized SQL queries and Room generates the database access implementations. Schema snapshots are exported under `android/app/schemas/`.
+The Android application uses SQLite through AndroidX Room. Room version 5 is the schema version, and the on-device database file is `habit_tracker_room.db`. DAOs contain parameterized SQL queries and Room generates the database access implementations. Schema snapshots are exported under `android/app/schemas/`.
 
-The three Room tables are `habits`, `habit_logs`, and `habit_schedules`. A fourth logical store, app settings, lives in Android `SharedPreferences` (`habit_tracker_settings`), so it is not a SQL table. The app also contains a one-time importer for data from an older Flutter/Drift SQLite database named `habit_tracker.sqlite`.
+The five Room tables are `habits`, `habit_logs`, `habit_schedules`, `focus_presets`, and `focus_sessions`. App settings live in Android `SharedPreferences` (`habit_tracker_settings`), outside the SQL database. The app also contains a one-time importer for data from an older Flutter/Drift SQLite database named `habit_tracker.sqlite`.
 
 ## Database engine and access
 
 - **Engine:** SQLite, accessed with AndroidX Room.
 - **Database file:** `habit_tracker_room.db` in the app's private Android storage.
-- **Schema version:** 4.
+- **Schema version:** 5.
 - **SQL usage:** Room `@Query` methods and explicit SQL in versioned migrations. Room compiles DAO queries and validates the schema at build time.
 - **Foreign keys:** logs and schedules reference `habits.id` with `ON DELETE CASCADE`. Foreign-key enforcement is enabled when the Room database opens.
 - **Indexes:** logs have indexes on `(habit_id, target_date)` and `target_epoch_day`; schedules have an index on `(habit_id, effective_from_epoch_day)`.
@@ -81,6 +81,14 @@ The current DAO provides lookup and deletion by `(habit_id, target_epoch_day)`, 
 One row defines a habit's schedule for an effective date range. Columns are `id`, `habit_id`, `schedule_type`, `target_count`, `interval_days`, `weekdays_mask`, `effective_from_epoch_day`, and nullable `effective_to_epoch_day`.
 
 Rows allow schedule changes to take effect from a chosen local date while retaining the prior schedule for earlier dates. Saving a schedule closes an overlapping earlier row and removes later rows from that point, then writes the new row in a transaction. Weekly and monthly targets count completions within their respective periods.
+
+### `focus_presets`
+
+Each saved timer has a deterministic ID based on its mode, focus and break minutes, and long-break, auto-start and full-round flags. Saving the same configuration twice replaces its row.
+
+### `focus_sessions`
+
+Each recorded focus interval has a UUID, mode, label, elapsed seconds and end time in Unix milliseconds. The label captures the habit title at the time of the session or "Free session". Equal labels share a statistics total. Breaks and subtasks are excluded. Recording an interval leaves habit logs unchanged.
 
 ## Settings outside SQLite
 
@@ -119,13 +127,13 @@ There are deliberate or legacy compromises:
 
 ## Migrations and existing data
 
-Room has explicit migrations from versions 1 to 2, 2 to 3, and 3 to 4. Version 1 to 2 adds local start-date and log-date keys, completion timestamps, and the schedule table. It derives the start day from each habit's creation timestamp, creates a schedule for each existing habit based on its old frequency, backfills log epoch days from legacy timestamps, and adds indexes. Version 2 to 3 adds normal/avoid/custom tracking fields with defaults. Version 3 to 4 adds alarm preference fields, defaulting existing habits to alarms disabled.
+Room has explicit migrations from versions 1 to 2, 2 to 3, 3 to 4, and 4 to 5. Version 1 to 2 adds local start-date and log-date keys, completion timestamps, and the schedule table. It derives the start day from each habit's creation timestamp, creates a schedule for each existing habit based on its old frequency, backfills log epoch days from legacy timestamps, and adds indexes. Version 2 to 3 adds normal/avoid/custom tracking fields with defaults. Version 3 to 4 adds alarm preference fields, defaulting existing habits to alarms disabled. Version 4 to 5 adds two empty focus tables without rewriting habit data. Restart the updated MySQL API with `start.ps1` to apply `upgrade_v5.sql` before syncing a v5 client.
 
 The Room database is configured with these migrations and schema export enabled. Existing Drift data is imported separately by `LegacyDriftImporter`, which reads the old SQLite file and copies supported records into Room once, guarded by a preference flag. The Android database version migration and the one-time Drift import are distinct processes.
 
 ## Backup and import
 
-`BackupManager` exports/imports a versioned JSON document containing habits, logs, and vacation-mode state. Alarm configuration and custom tracking fields are included with habits. Schedule rows are not exported as an independent array in the current JSON format, so a backup does not preserve schedule history exactly. Imported log dates are reconstructed from their stored target timestamps. Import writes parsed habits and logs in a Room transaction and uses IDs with replace semantics, which can overwrite an existing row with a matching ID.
+`BackupManager` exports/imports a versioned JSON document containing habits, logs, and vacation-mode state. Alarm configuration and custom tracking fields are included with habits. Focus presets and sessions are excluded from this JSON format. Schedule rows are not exported as an independent array in the current JSON format, so a backup does not preserve schedule history exactly. Imported log dates are reconstructed from their stored target timestamps. Import writes parsed habits and logs in a Room transaction and uses IDs with replace semantics, which can overwrite an existing row with a matching ID.
 
 ## Data lifecycle and integrity notes
 

@@ -18,8 +18,8 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 
 @Database(
-        entities = {HabitEntity.class, HabitLogEntity.class, HabitScheduleEntity.class},
-        version = 4,
+        entities = {HabitEntity.class, HabitLogEntity.class, HabitScheduleEntity.class, FocusPreset.class, FocusSession.class},
+        version = 5,
         exportSchema = true
 )
 public abstract class AppDatabase extends RoomDatabase {
@@ -105,6 +105,25 @@ public abstract class AppDatabase extends RoomDatabase {
     public static final ExecutorService databaseWriteExecutor =
             Executors.newFixedThreadPool(NUMBER_OF_THREADS);
 
+    public static final Migration MIGRATION_4_5 = new Migration(4, 5) {
+        @Override
+        public void migrate(@NonNull SupportSQLiteDatabase db) {
+            db.execSQL("CREATE TABLE focus_presets (id TEXT NOT NULL PRIMARY KEY, "
+                    + "mode TEXT NOT NULL, "
+                    + "minutes INTEGER NOT NULL, "
+                    + "rest INTEGER NOT NULL, "
+                    + "longRest INTEGER NOT NULL, "
+                    + "autoNext INTEGER NOT NULL, "
+                    + "fullOnly INTEGER NOT NULL)");
+            db.execSQL("CREATE TABLE focus_sessions (id TEXT NOT NULL PRIMARY KEY, "
+                    + "mode TEXT NOT NULL, "
+                    + "label TEXT NOT NULL, "
+                    + "seconds INTEGER NOT NULL, "
+                    + "ended INTEGER NOT NULL)");
+        }
+    };
+
+    public abstract FocusDao focusDao();
     public abstract HabitDao habitDao();
 
     public abstract HabitLogDao habitLogDao();
@@ -127,7 +146,7 @@ public abstract class AppDatabase extends RoomDatabase {
                                     db.execSQL("PRAGMA foreign_keys = ON;");
                                 }
                             })
-                            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+                            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
                             .build();
                 }
             }

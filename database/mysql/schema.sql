@@ -49,3 +49,21 @@ CREATE TABLE habit_schedules (
     FOREIGN KEY (habit_id) REFERENCES habits(id) ON DELETE CASCADE,
     INDEX by_habit_start (habit_id, effective_from_epoch_day)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_bin;
+
+CREATE TABLE IF NOT EXISTS focus_presets (
+    id VARCHAR(64) PRIMARY KEY,
+    mode LONGTEXT NOT NULL,
+    minutes BIGINT NOT NULL,
+    rest BIGINT NOT NULL,
+    longRest BIGINT NOT NULL,
+    autoNext BIGINT NOT NULL,
+    fullOnly BIGINT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS focus_sessions (
+    id VARCHAR(64) PRIMARY KEY,
+    mode LONGTEXT NOT NULL,
+    label LONGTEXT NOT NULL,
+    seconds BIGINT NOT NULL,
+    ended BIGINT NOT NULL
+);

@@ -116,6 +116,15 @@ public class MainActivity extends FlutterActivity {
                 HabitChannelHandler.METHOD_CHANNEL
         ).setMethodCallHandler((call, result) -> {
             switch (call.method) {
+                case "focus":
+                    AppDatabase.databaseWriteExecutor.execute(() -> {
+                        try {
+                            result.success(com.habittracker.app.bridge.FocusBridge.handle(db.focusDao(), call));
+                        } catch (Exception error) {
+                            result.error("focus", error.getMessage(), null);
+                        }
+                    });
+                    break;
                 case "mysqlStatus":
                     result.success(sync.status());
                     break;

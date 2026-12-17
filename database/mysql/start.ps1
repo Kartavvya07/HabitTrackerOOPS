@@ -58,6 +58,16 @@ if (Get-NetTCPConnection -LocalPort 8787 -State Listen -ErrorAction SilentlyCont
     Write-Output 'Port 8787 is already in use. Check the running API.'
     return
 }
+# Existing v4 installations need both focus tables before accepting sync.
+$previousPassword = $env:MYSQL_PWD
+try {
+    $env:MYSQL_PWD = Read-HabitSecret $keys.Admin
+    Get-Content -Raw (Join-Path $PSScriptRoot 'upgrade_v5.sql') |
+        & "$bin\mysql.exe" --no-defaults --host=127.0.0.1 --port=3308 --user=root --ssl-mode=REQUIRED habit_tracker
+    if ($LASTEXITCODE) { throw 'Focus table migration failed.' }
+} finally {
+    $env:MYSQL_PWD = $previousPassword
+}
 $libraries = @{
     'mysql.jar' = 'com/mysql/mysql-connector-j/9.3.0/mysql-connector-j-9.3.0.jar'
     'json.jar' = 'org/json/json/20250517/json-20250517.jar'
