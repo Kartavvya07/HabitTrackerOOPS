@@ -13,6 +13,7 @@ import com.habittracker.app.data.db.AppDatabase;
 import com.habittracker.app.data.db.HabitEntity;
 import com.habittracker.app.data.db.HabitLogEntity;
 import com.habittracker.app.data.db.HabitRepository;
+import com.habittracker.app.data.db.HabitScheduleEntity;
 
 import org.junit.After;
 import org.junit.Before;
@@ -98,5 +99,38 @@ public class DailyCompletionCalculatorTest {
         assertEquals(2, stats.completedHabits);
         assertEquals(1.0, stats.completionPercentage, 1e-9);
         assertTrue(stats.isFullyCompleted);
+    }
+
+    @Test
+    public void pastDateSummaryIncludesOnlyHabitsWithHistoryOnThatDay() {
+        repository.createHabit(habit("logged", false));
+        repository.createHabit(habit("unlogged", false));
+        LocalDate earlier = LocalDate.of(2026, 7, 26);
+        long earlierMillis = earlier.atStartOfDay(UTC).toInstant().toEpochMilli();
+        assertEquals(0, calculator.execute(repository, earlierMillis).totalHabits);
+
+        repository.saveHabitLog(new HabitLogEntity(
+                "backfill", "logged", earlierMillis, "completed", 1, false));
+
+        DailyCompletionStats stats = calculator.execute(repository, earlierMillis);
+        assertEquals(1, stats.totalHabits);
+        assertEquals(1, stats.completedHabits);
+        assertTrue(stats.isFullyCompleted);
+    }
+
+    @Test
+    public void selectedWeekdaySchedulesAreExcludedFromOtherDateSummaries() {
+        repository.createHabit(habit("scheduled-today", false));
+        repository.createHabit(habit("scheduled-monday", false));
+        long todayEpochDay = LocalDate.of(2026, 7, 28).toEpochDay();
+        repository.saveSchedule(new HabitScheduleEntity(
+                "monday-only", "scheduled-monday", "selected_weekdays", 1, 1,
+                1 << (java.time.DayOfWeek.MONDAY.getValue() - 1),
+                todayEpochDay - 7, null));
+
+        DailyCompletionStats stats = calculator.execute(repository, targetMillis);
+
+        assertEquals(1, stats.totalHabits);
+        assertEquals(0, stats.completedHabits);
     }
 }

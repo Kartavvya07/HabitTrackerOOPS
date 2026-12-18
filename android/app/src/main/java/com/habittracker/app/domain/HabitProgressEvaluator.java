@@ -48,6 +48,14 @@ public class HabitProgressEvaluator {
         LocalDate date = targetDateMillis != null
                 ? Instant.ofEpochMilli(targetDateMillis).atZone(zone).toLocalDate()
                 : LocalDate.now(clock);
+        if ("avoid".equals(habit.trackingMode)) {
+            if (!"relapsed".equals(status)) {
+                throw new IllegalArgumentException("Only lapses are logged for an avoid habit");
+            }
+            if (date.toEpochDay() < habit.startDateEpochDay || date.isAfter(LocalDate.now(clock))) {
+                throw new IllegalArgumentException("Choose a date since this habit started");
+            }
+        }
 
         long startMillis = date.atStartOfDay(zone).toInstant().toEpochMilli();
         long endMillis = date.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli() - 1;
@@ -64,10 +72,11 @@ public class HabitProgressEvaluator {
             newCurrentValue = value;
         } else if (valueDelta != null) {
             int current = existingLog != null ? existingLog.currentValue : 0;
-            newCurrentValue = current + valueDelta;
-            if (newCurrentValue < 0) {
-                throw new IllegalArgumentException("Progress value cannot be negative");
+            long next = (long) current + valueDelta;
+            if (next < 0 || next > Integer.MAX_VALUE) {
+                throw new IllegalArgumentException("Progress value is out of range");
             }
+            newCurrentValue = (int) next;
         } else if ("completed".equals(status) && "boolean".equals(habit.habitType)) {
             newCurrentValue = habit.targetCount;
         } else {
@@ -78,7 +87,8 @@ public class HabitProgressEvaluator {
         if (status != null) {
             evaluatedStatus = status;
         } else {
-            if (newCurrentValue >= habit.targetCount) {
+            if (("custom".equals(habit.trackingMode) && !habit.hasDailyGoal)
+                    || newCurrentValue >= habit.targetCount) {
                 evaluatedStatus = "completed";
             } else if (newCurrentValue > 0) {
                 evaluatedStatus = "inProgress";

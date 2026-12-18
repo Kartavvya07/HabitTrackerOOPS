@@ -4,6 +4,7 @@ import static org.junit.Assert.assertEquals;
 
 import com.habittracker.app.data.db.HabitEntity;
 import com.habittracker.app.data.db.HabitLogEntity;
+import com.habittracker.app.data.db.HabitScheduleEntity;
 
 import org.junit.Test;
 
@@ -393,5 +394,62 @@ public class StreakCalculatorTest {
         );
         StreakInfo weeklyStreak = calc.calculate(weeklyHabit, logs, LocalDate.of(2026, 1, 2), false);
         assertEquals(2, weeklyStreak.currentStreak);
+    }
+
+    @Test
+    public void backdatedCompletionsConnectToTheHabitCreationDay() {
+        StreakCalculator calc = new StreakCalculator(Clock.systemUTC());
+        LocalDate start = LocalDate.of(2026, 12, 12);
+        HabitEntity habit = dailyHabit(millis(2026, 12, 12));
+        HabitScheduleEntity schedule = new HabitScheduleEntity(
+                "daily", habit.id, "daily", 1, 1, 0, start.toEpochDay(), null);
+        List<HabitLogEntity> logs = Arrays.asList(
+                log("past-a", millis(2026, 12, 10), "completed", false),
+                log("past-b", millis(2026, 12, 11), "completed", false),
+                log("today", millis(2026, 12, 12), "completed", false));
+
+        StreakInfo historical = calc.calculateWithSchedules(
+                habit, logs, Collections.singletonList(schedule), start.minusDays(1), false);
+        assertEquals(2, historical.currentStreak);
+        assertEquals(2, historical.totalCompleted);
+
+        StreakInfo current = calc.calculateWithSchedules(
+                habit, logs, Collections.singletonList(schedule), start, false);
+        assertEquals(3, current.currentStreak);
+        assertEquals(3, current.bestStreak);
+    }
+
+    @Test
+    public void flexibleWeeklyTargetCountsPeriodsAndWaitsForPeriodEnd() {
+        StreakCalculator calc = new StreakCalculator(Clock.systemUTC());
+        LocalDate start = LocalDate.of(2026, 12, 7);
+        HabitEntity habit = dailyHabit(millis(2026, 12, 7));
+        HabitScheduleEntity schedule = new HabitScheduleEntity(
+                "weekly", habit.id, "weekly_target", 1, 1, 0,
+                start.toEpochDay(), null);
+        List<HabitScheduleEntity> schedules = Collections.singletonList(schedule);
+        List<HabitLogEntity> logs = Arrays.asList(
+                new HabitLogEntity("first-a", habit.id, millis(2026, 12, 8),
+                        "completed", 1, false),
+                new HabitLogEntity("first-b", habit.id, millis(2026, 12, 10),
+                        "completed", 1, false),
+                new HabitLogEntity("second", habit.id, millis(2026, 12, 14),
+                        "completed", 1, false)
+        );
+
+        StreakInfo metPeriods = calc.calculateWithSchedules(
+                habit, logs, schedules, LocalDate.of(2026, 12, 15), false);
+        assertEquals(2, metPeriods.currentStreak);
+        assertEquals(2, metPeriods.totalCompleted);
+
+        StreakInfo openPeriod = calc.calculateWithSchedules(
+                habit, Collections.singletonList(logs.get(0)), schedules,
+                LocalDate.of(2026, 12, 16), false);
+        assertEquals(1, openPeriod.currentStreak);
+
+        StreakInfo endedMiss = calc.calculateWithSchedules(
+                habit, Collections.singletonList(logs.get(0)), schedules,
+                LocalDate.of(2026, 12, 21), false);
+        assertEquals(0, endedMiss.currentStreak);
     }
 }

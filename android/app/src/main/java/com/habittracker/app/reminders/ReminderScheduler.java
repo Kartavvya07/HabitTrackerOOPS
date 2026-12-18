@@ -40,6 +40,10 @@ public class ReminderScheduler {
     public static final String EXTRA_NOTIFICATION_ID = "notification_id";
     public static final String EXTRA_TITLE = "title";
     public static final String EXTRA_BODY = "body";
+    static final String EXTRA_RING = "ring";
+    static final String EXTRA_SNOOZED = "snoozed";
+    static final String EXTRA_SOUND = "alarm_sound";
+    static final String EXTRA_MANAGED = "managed_habit_reminder";
 
     private final Context context;
     private final Clock clock;
@@ -81,17 +85,20 @@ public class ReminderScheduler {
     }
 
     public boolean hasNotificationPermission() {
+        NotificationManager manager = context.getSystemService(NotificationManager.class);
+        if (manager != null && !manager.areNotificationsEnabled()) return false;
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             return ContextCompat.checkSelfPermission(
                     context, android.Manifest.permission.POST_NOTIFICATIONS)
                     == PackageManager.PERMISSION_GRANTED;
         }
-        NotificationManager manager =
-                (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
-        if (manager != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-            return manager.areNotificationsEnabled();
-        }
         return true;
+    }
+
+    public boolean canScheduleExactAlarms() {
+        AlarmManager manager = context.getSystemService(AlarmManager.class);
+        return manager != null &&
+                (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || manager.canScheduleExactAlarms());
     }
 
     @Nullable
@@ -167,13 +174,8 @@ public class ReminderScheduler {
                 ? habit.description
                 : "Time to complete your habit: " + habit.title;
 
-        scheduleAlarm(
-                notificationId,
-                habit.title,
-                body,
-                nextTrigger.toInstant().toEpochMilli(),
-                habit.id
-        );
+        scheduleAlarm(notificationId, habit.title, body, nextTrigger.toInstant().toEpochMilli(),
+                habit.id, habit.alarmEnabled, false);
     }
 
     public void scheduleAlarm(
@@ -182,6 +184,16 @@ public class ReminderScheduler {
             @NonNull String body,
             long triggerAtMillis,
             @Nullable String habitId) {
+        scheduleAlarm(notificationId, title, body, triggerAtMillis, habitId, false, false, false);
+    }
+
+    void scheduleAlarm(int notificationId, String title, String body, long triggerAtMillis,
+            @Nullable String habitId, boolean ring, boolean snoozed) {
+        scheduleAlarm(notificationId, title, body, triggerAtMillis, habitId, ring, snoozed, true);
+    }
+
+    private void scheduleAlarm(int notificationId, String title, String body, long triggerAtMillis,
+            @Nullable String habitId, boolean ring, boolean snoozed, boolean managed) {
         ensureNotificationChannel();
         AlarmManager alarmManager = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
         if (alarmManager == null) return;
@@ -190,6 +202,10 @@ public class ReminderScheduler {
         intent.putExtra(EXTRA_NOTIFICATION_ID, notificationId);
         intent.putExtra(EXTRA_TITLE, title);
         intent.putExtra(EXTRA_BODY, body);
+        intent.putExtra(EXTRA_SNOOZED, snoozed);
+        intent.putExtra(EXTRA_MANAGED, managed);
+        boolean exact = canScheduleExactAlarms();
+        intent.putExtra(EXTRA_RING, ring && exact);
         if (habitId != null) {
             intent.putExtra(EXTRA_HABIT_ID, habitId);
         }
@@ -201,22 +217,29 @@ public class ReminderScheduler {
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
         );
 
-        boolean canExact = true;
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            canExact = alarmManager.canScheduleExactAlarms();
+        try {
+            if (ring && exact) {
+                PendingIntent open = PendingIntent.getActivity(context, notificationId,
+                        new Intent(context, MainActivity.class), PendingIntent.FLAG_IMMUTABLE);
+                alarmManager.setAlarmClock(new AlarmManager.AlarmClockInfo(triggerAtMillis, open), pendingIntent);
+                return;
+            } else if (exact) {
+                alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMillis, pendingIntent);
+                return;
+            }
+        } catch (SecurityException ignored) {
+            // Exact alarm access may be revoked while a setting is being saved.
         }
-
-        if (canExact) {
-            alarmManager.setExactAndAllowWhileIdle(
-                    AlarmManager.RTC_WAKEUP, triggerAtMillis, pendingIntent);
-        } else {
-            alarmManager.setAndAllowWhileIdle(
-                    AlarmManager.RTC_WAKEUP, triggerAtMillis, pendingIntent);
-        }
+        intent.putExtra(EXTRA_RING, false);
+        PendingIntent fallback = PendingIntent.getBroadcast(context, notificationId, intent,
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMillis, fallback);
     }
 
     public void cancelHabitReminder(@NonNull String habitId) {
+        AlarmRingService.stopForHabit(context, habitId);
         cancelNotification(getNotificationId(habitId));
+        cancelNotification(getSnoozeNotificationId(habitId));
     }
 
     public void cancelNotification(int notificationId) {
@@ -245,7 +268,6 @@ public class ReminderScheduler {
         List<HabitEntity> habits = habitRepository.getAllHabits();
         for (HabitEntity h : habits) {
             cancelHabitReminder(h.id);
-            cancelNotification(getSnoozeNotificationId(h.id));
         }
         NotificationManager nm =
                 (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);

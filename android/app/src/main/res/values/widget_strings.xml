@@ -1,0 +1,6 @@
+<resources>
+    <string name="widget_all_name">All habits</string>
+    <string name="widget_visibility_name">10-week habit history</string>
+    <string name="widget_measurement_name">Weekly measurement</string>
+    <string name="widget_timeline_name">Plan timeline</string>
+</resources>

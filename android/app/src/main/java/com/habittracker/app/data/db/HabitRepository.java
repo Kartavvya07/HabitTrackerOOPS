@@ -5,6 +5,9 @@ import androidx.annotation.Nullable;
 
 import java.util.Collections;
 import java.util.List;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
 
 /**
  * Native Java repository wrapping Room DAOs for habits and habit logs.
@@ -18,6 +21,7 @@ public class HabitRepository {
     private final AppDatabase database;
     private final HabitDao habitDao;
     private final HabitLogDao habitLogDao;
+    private final HabitScheduleDao habitScheduleDao;
     @Nullable
     private TableChangeListener changeListener;
 
@@ -25,6 +29,7 @@ public class HabitRepository {
         this.database = database;
         this.habitDao = database.habitDao();
         this.habitLogDao = database.habitLogDao();
+        this.habitScheduleDao = database.habitScheduleDao();
     }
 
     public void setChangeListener(@Nullable TableChangeListener listener) {
@@ -85,12 +90,36 @@ public class HabitRepository {
     }
 
     public void saveHabitLog(@NonNull HabitLogEntity log) {
+        HabitLogEntity previous = habitLogDao.getLogById(log.id);
+        if (log.targetEpochDay != LocalDate.now().toEpochDay()) {
+            log.completedAtMillis = null;
+        } else if (previous != null) {
+            log.completedAtMillis = previous.completedAtMillis;
+        } else if ("completed".equals(log.status)
+                && log.targetEpochDay == LocalDate.now().toEpochDay()) {
+            log.completedAtMillis = System.currentTimeMillis();
+        } else {
+            log.completedAtMillis = null;
+        }
         habitLogDao.upsertLog(log);
         notifyChange("logs");
     }
 
     public void saveHabitLogs(@NonNull List<HabitLogEntity> logs) {
         if (logs.isEmpty()) return;
+        for (HabitLogEntity log : logs) {
+            HabitLogEntity previous = habitLogDao.getLogById(log.id);
+            if (log.targetEpochDay != LocalDate.now().toEpochDay()) {
+                log.completedAtMillis = null;
+            } else if (previous != null) {
+                log.completedAtMillis = previous.completedAtMillis;
+            } else if ("completed".equals(log.status)
+                    && log.targetEpochDay == LocalDate.now().toEpochDay()) {
+                log.completedAtMillis = System.currentTimeMillis();
+            } else {
+                log.completedAtMillis = null;
+            }
+        }
         habitLogDao.upsertLogs(logs);
         notifyChange("logs");
     }
@@ -110,10 +139,13 @@ public class HabitRepository {
             long startMillis,
             long endMillis,
             @Nullable List<String> habitIds) {
+        ZoneId zone = ZoneId.systemDefault();
+        long startEpochDay = Instant.ofEpochMilli(startMillis).atZone(zone).toLocalDate().toEpochDay();
+        long endEpochDay = Instant.ofEpochMilli(endMillis).atZone(zone).toLocalDate().toEpochDay();
         if (habitIds != null && !habitIds.isEmpty()) {
-            return habitLogDao.getLogsForDateRangeAndHabits(startMillis, endMillis, habitIds);
+            return habitLogDao.getLogsForDateRangeAndHabits(startEpochDay, endEpochDay, habitIds);
         }
-        return habitLogDao.getLogsForDateRange(startMillis, endMillis);
+        return habitLogDao.getLogsForDateRange(startEpochDay, endEpochDay);
     }
 
     @NonNull
@@ -129,7 +161,10 @@ public class HabitRepository {
             @NonNull String habitId,
             long startMillis,
             long endMillis) {
-        return habitLogDao.getLogsForHabitAndDateRange(habitId, startMillis, endMillis);
+        ZoneId zone = ZoneId.systemDefault();
+        long startEpochDay = Instant.ofEpochMilli(startMillis).atZone(zone).toLocalDate().toEpochDay();
+        long endEpochDay = Instant.ofEpochMilli(endMillis).atZone(zone).toLocalDate().toEpochDay();
+        return habitLogDao.getLogsForHabitAndDateRange(habitId, startEpochDay, endEpochDay);
     }
 
     @NonNull
@@ -144,5 +179,42 @@ public class HabitRepository {
 
     public void runInTransaction(@NonNull Runnable action) {
         database.runInTransaction(action);
+    }
+
+    @Nullable
+    public HabitScheduleEntity getScheduleForDate(@NonNull String habitId, long epochDay) {
+        return habitScheduleDao.getForDate(habitId, epochDay);
+    }
+
+    @NonNull
+    public List<HabitScheduleEntity> getSchedulesForHabit(@NonNull String habitId) {
+        return habitScheduleDao.getForHabit(habitId);
+    }
+
+    public void saveSchedule(@NonNull HabitScheduleEntity schedule) {
+        database.runInTransaction(() -> {
+            habitScheduleDao.closeSchedulesAt(
+                    schedule.habitId,
+                    schedule.effectiveFromEpochDay,
+                    schedule.effectiveFromEpochDay - 1);
+            habitScheduleDao.deleteSchedulesFrom(
+                    schedule.habitId, schedule.effectiveFromEpochDay);
+            habitScheduleDao.upsert(schedule);
+        });
+        notifyChange("schedules");
+    }
+
+    public void updateProgressForDate(@NonNull HabitLogEntity log) {
+        saveHabitLog(log);
+    }
+
+    @Nullable
+    public HabitLogEntity getLogForHabitAndDate(@NonNull String habitId, long epochDay) {
+        return habitLogDao.getLogForHabitAndDate(habitId, epochDay);
+    }
+
+    public void deleteProgressForDate(@NonNull String habitId, long epochDay) {
+        habitLogDao.deleteLogForHabitAndDate(habitId, epochDay);
+        notifyChange("logs");
     }
 }

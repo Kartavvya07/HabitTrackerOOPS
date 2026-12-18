@@ -1,31 +1,10 @@
 plugins {
-    id "com.android.application"
-    id "kotlin-android"
-    id "dev.flutter.flutter-gradle-plugin"
-}
-
-def localProperties = new Properties()
-def localPropertiesFile = rootProject.file('local.properties')
-if (localPropertiesFile.exists()) {
-    localPropertiesFile.withReader('UTF-8') { reader ->
-        localProperties.load(reader)
-    }
-}
-
-def flutterVersionCode = localProperties.getProperty('flutter.versionCode')
-if (flutterVersionCode == null) {
-    flutterVersionCode = '1'
-}
-
-def flutterVersionName = localProperties.getProperty('flutter.versionName')
-if (flutterVersionName == null) {
-    flutterVersionName = '1.0'
+    id "com.android.application" version "8.10.1"
 }
 
 android {
     namespace "com.habittracker.app"
     compileSdk 36
-    ndkVersion "28.2.13676358"
 
     compileOptions {
         coreLibraryDesugaringEnabled true
@@ -33,16 +12,12 @@ android {
         targetCompatibility JavaVersion.VERSION_17
     }
 
-    kotlinOptions {
-        jvmTarget = '17'
-    }
-
     defaultConfig {
         applicationId "com.habittracker.app"
         minSdk 24
         targetSdk 36
-        versionCode flutterVersionCode.toInteger()
-        versionName flutterVersionName
+        versionCode providers.gradleProperty("appVersionCode").getOrElse("180").toInteger()
+        versionName providers.gradleProperty("appVersionName").getOrElse("1.0.0")
 
         javaCompileOptions {
             annotationProcessorOptions {
@@ -66,11 +41,8 @@ android {
     }
 }
 
-flutter {
-    source '../..'
-}
-
 dependencies {
+    implementation 'androidx.core:core:1.13.1'
     coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.4'
 
     def roomVersion = '2.6.1'

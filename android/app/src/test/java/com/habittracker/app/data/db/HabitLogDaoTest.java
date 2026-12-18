@@ -68,20 +68,20 @@ public class HabitLogDaoTest {
     @Test
     public void queryByDateRangeAndHabitIds() {
         habitLogDao.upsertLogs(Arrays.asList(
-                new HabitLogEntity("l1", "h1", 1000L, "completed", 8, false),
-                new HabitLogEntity("l2", "h1", 2000L, "inProgress", 4, false),
-                new HabitLogEntity("l3", "h2", 2000L, "completed", 1, false),
-                new HabitLogEntity("l4", "h2", 5000L, "completed", 1, false)
+                new HabitLogEntity("l1", "h1", 1000L, "completed", 8, false, 1L, null),
+                new HabitLogEntity("l2", "h1", 2000L, "inProgress", 4, false, 2L, null),
+                new HabitLogEntity("l3", "h2", 2000L, "completed", 1, false, 2L, null),
+                new HabitLogEntity("l4", "h2", 5000L, "completed", 1, false, 4L, null)
         ));
 
-        List<HabitLogEntity> rangeLogs = habitLogDao.getLogsForDateRange(1500L, 3000L);
+        List<HabitLogEntity> rangeLogs = habitLogDao.getLogsForDateRange(2L, 2L);
         assertEquals(2, rangeLogs.size());
 
         List<HabitLogEntity> filtered = habitLogDao.getLogsForDateRangeAndHabits(
-                1000L, 5000L, Arrays.asList("h1"));
+                1L, 4L, Arrays.asList("h1"));
         assertEquals(2, filtered.size());
 
-        List<HabitLogEntity> h2Range = habitLogDao.getLogsForHabitAndDateRange("h2", 1000L, 3000L);
+        List<HabitLogEntity> h2Range = habitLogDao.getLogsForHabitAndDateRange("h2", 1L, 3L);
         assertEquals(1, h2Range.size());
         assertEquals("l3", h2Range.get(0).id);
     }

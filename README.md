@@ -1,63 +1,21 @@
 # Habit Tracker
 
-A local-first, offline Android Habit Tracker application with a **Flutter/Dart UI** and a **native Java 17 Android backend** (Room SQLite, AlarmManager reminders, AppWidgetProvider, and JSON backup/restore) connected via `MethodChannel` and `EventChannel`.
+An offline-first Android habit tracker built with Java 17 and native Android views. Track check-ins, avoid habits, measurements, and timed habits. Set flexible schedules, edit past progress, review streaks and history, and run Pomodoro sessions.
 
----
+## Build and test
 
-## Architecture
+Set `ANDROID_HOME` to an Android SDK with platform 36 installed. Open the `android/` directory in Android Studio, or build from the command line with JDK 17.
 
-- **Flutter / Dart (`lib/`)**: Material 3 screens, widgets, theme, GoRouter routing, Riverpod providers, and thin repository/service wrappers (`BackendChannel`, `ChannelHabitRepository`, `ChannelVacationModeRepository`, `ChannelNotificationService`).
-- **Native Java 17 (`android/app/src/main/java/com/habittracker/app/`)**:
-  - `data/db/`: Room entities (`HabitEntity`, `HabitLogEntity`), DAOs (`HabitDao`, `HabitLogDao`), `AppDatabase`, `HabitRepository`, `SettingsRepository`, and one-time idempotent `LegacyDriftImporter` (migrates legacy `habit_tracker.sqlite` seconds-based timestamps and `SharedPreferencesAsync` settings).
-  - `domain/`: Pure-Java `StreakCalculator`, `DailyCompletionCalculator`, `HabitProgressEvaluator`, and `BackupManager` (versioned JSON export/import).
-  - `reminders/`: `ReminderScheduler` (`AlarmManager` with `canScheduleExactAlarms()` + inexact fallback, `NotificationCompat` channel & actions), `ReminderReceiver`, `NotificationActionReceiver` (`Mark Complete`, `Snooze 15m`), and `BootCompletedReceiver` (`BOOT_COMPLETED`, `MY_PACKAGE_REPLACED`).
-  - `widget/`: `HabitWidgetProvider` (`AppWidgetProvider` reading today's active habits and completion from Room, refreshing automatically on data changes).
-  - `bridge/`: `HabitChannelHandler` (`com.habittracker.app/backend` `MethodChannel` + `com.habittracker.app/events/changes` `EventChannel`) and `ModelMapper`.
-
-```mermaid
-graph TD
-    UI["Flutter UI (Screens, Widgets, Theme, GoRouter)"]
-    Riverpod["Riverpod Providers & Thin Channel Wrappers"]
-    Bridge["MethodChannel & EventChannel (HabitChannelHandler)"]
-    Domain["Java Domain (StreakCalculator, DailyCompletionCalculator, HabitProgressEvaluator, BackupManager)"]
-    Reminders["Java Reminders (ReminderScheduler, Receivers)"]
-    Widget["Android Home-Screen Widget (HabitWidgetProvider)"]
-    Room["Room SQLite (AppDatabase, HabitDao, HabitLogDao)"]
-
-    UI --> Riverpod
-    Riverpod --> Bridge
-    Bridge --> Domain
-    Bridge --> Reminders
-    Domain --> Room
-    Reminders --> Room
-    Widget --> Room
+```sh
+cd android
+./gradlew :app:testDebugUnitTest
+./gradlew :app:assembleDebug
 ```
 
----
+The APK is at `android/app/build/outputs/apk/debug/app-debug.apk`. The app supports Android 7.0 (API 24) and later. Use a matching signing key when installing over an existing release.
 
-## Getting Started
+## Data and Android integrations
 
-### Prerequisites
-- Flutter SDK (`>=3.19.0`)
-- Android SDK (API 36) & Java JDK 17+
+The app keeps the existing `com.habittracker.app` package, Room database, schema migrations, and settings. The one-time importer still reads older Drift installations. Settings provides JSON backup and merge, vacation mode, and optional MySQL sync. Reminders, alarm sounds, notification actions, and the four home-screen widgets use the existing Android components.
 
-### Running & Testing
-
-1. **Install Flutter dependencies:**
-   ```bash
-   flutter pub get
-   ```
-2. **Run Dart analyzer & widget/provider tests:**
-   ```bash
-   flutter analyze
-   flutter test --no-pub -j 1
-   ```
-3. **Run native Java JUnit / Robolectric tests:**
-   ```bash
-   cd android
-   ./gradlew :app:testDebugUnitTest
-   ```
-4. **Build debug APK:**
-   ```bash
-   flutter build apk --debug
-   ```
+The Java UI lives under `android/app/src/main/java/com/habittracker/app/ui/`. The optional MySQL service and its SQL schema live in `database/mysql/`.

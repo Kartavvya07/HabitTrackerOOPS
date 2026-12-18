@@ -17,6 +17,7 @@ public class NotificationActionReceiver extends BroadcastReceiver {
 
     public static final String ACTION_MARK_COMPLETE = "com.habittracker.app.ACTION_MARK_COMPLETE";
     public static final String ACTION_SNOOZE_15M = "com.habittracker.app.ACTION_SNOOZE_15M";
+    public static final String ACTION_STOP_ALARM = "com.habittracker.app.ACTION_STOP_ALARM";
 
     @Override
     public void onReceive(Context context, Intent intent) {
@@ -27,6 +28,8 @@ public class NotificationActionReceiver extends BroadcastReceiver {
         int notificationId = intent.getIntExtra(ReminderScheduler.EXTRA_NOTIFICATION_ID, 0);
 
         if (habitId == null || habitId.isEmpty()) return;
+        AlarmRingService.stopForHabit(context, habitId);
+        if (ACTION_STOP_ALARM.equals(action)) return;
 
         NotificationManager nm =
                 (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
@@ -50,14 +53,16 @@ public class NotificationActionReceiver extends BroadcastReceiver {
             });
         } else if (ACTION_SNOOZE_15M.equals(action)) {
             ReminderScheduler scheduler = new ReminderScheduler(context);
-            long snoozeAtMillis = System.currentTimeMillis() + 15L * 60L * 1000L;
-            scheduler.scheduleAlarm(
-                    ReminderScheduler.getSnoozeNotificationId(habitId),
-                    "Snoozed Habit",
-                    "Time to complete your habit!",
-                    snoozeAtMillis,
-                    habitId
-            );
+            int snoozeId = ReminderScheduler.getSnoozeNotificationId(habitId);
+            long trigger = System.currentTimeMillis() + 15L * 60_000L;
+            String title = intent.getStringExtra(ReminderScheduler.EXTRA_TITLE);
+            if (title == null) title = "Habit Reminder (Snoozed)";
+            String body = "Your snoozed habit reminder is due.";
+            if (intent.getBooleanExtra(ReminderScheduler.EXTRA_RING, false)) {
+                scheduler.scheduleAlarm(snoozeId, title, body, trigger, habitId, true, true);
+            } else {
+                scheduler.scheduleAlarm(snoozeId, title, body, trigger, habitId);
+            }
         }
     }
 }

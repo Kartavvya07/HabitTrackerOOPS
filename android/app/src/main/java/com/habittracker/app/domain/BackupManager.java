@@ -69,6 +69,12 @@ public class BackupManager {
                 obj.put("isArchived", h.isArchived);
                 obj.put("reminderTime", h.reminderTime != null ? h.reminderTime : JSONObject.NULL);
                 obj.put("isReminderEnabled", h.isReminderEnabled);
+                obj.put("alarmEnabled", h.alarmEnabled);
+                obj.put("alarmSoundUri", h.alarmSoundUri);
+                obj.put("mode", h.trackingMode);
+                obj.put("customUnit", h.customUnit);
+                obj.put("amountPerTap", h.amountPerTap);
+                obj.put("hasDailyGoal", h.hasDailyGoal);
                 habitsArr.put(obj);
             }
             root.put("habits", habitsArr);
@@ -161,11 +167,19 @@ public class BackupManager {
                         : obj.optString("reminderTime", null);
                 boolean isReminderEnabled = obj.optBoolean("isReminderEnabled", false);
 
-                parsedHabits.add(new HabitEntity(
+                HabitEntity habit = new HabitEntity(
                         id, title, description, icon, color, frequency, habitType,
                         targetCount, createdAtMillis, updatedAtMillis, isArchived,
                         reminderTime, isReminderEnabled
-                ));
+                );
+                habit.trackingMode = obj.optString("mode", "normal");
+                habit.alarmEnabled = obj.optBoolean("alarmEnabled", false);
+                habit.alarmSoundUri = obj.isNull("alarmSoundUri") ? null
+                        : obj.optString("alarmSoundUri", null);
+                habit.customUnit = obj.optString("customUnit", "");
+                habit.amountPerTap = obj.optInt("amountPerTap", 1);
+                habit.hasDailyGoal = obj.optBoolean("hasDailyGoal", true);
+                parsedHabits.add(habit);
                 knownHabitIds.add(id);
             }
 

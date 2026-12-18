@@ -6,12 +6,14 @@ import androidx.annotation.Nullable;
 import com.habittracker.app.data.db.HabitEntity;
 import com.habittracker.app.data.db.HabitLogEntity;
 import com.habittracker.app.data.db.HabitRepository;
+import com.habittracker.app.data.db.HabitScheduleEntity;
 
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.HashSet;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 
@@ -44,8 +46,23 @@ public class DailyCompletionCalculator {
         long endMillis = date.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli() - 1;
 
         List<HabitEntity> activeHabits = repository.getActiveHabits();
+        List<HabitEntity> scheduledHabits = new ArrayList<>();
+        long epochDay = date.toEpochDay();
         List<HabitLogEntity> logs = repository.getLogsForDateRange(startMillis, endMillis, null);
-        return calculate(activeHabits, logs, date);
+        Set<String> recordedHabits = new HashSet<>();
+        for (HabitLogEntity log : logs) recordedHabits.add(log.habitId);
+        for (HabitEntity habit : activeHabits) {
+            if (recordedHabits.contains(habit.id)) {
+                scheduledHabits.add(habit);
+                continue;
+            }
+            if (habit.startDateEpochDay > epochDay) continue;
+            HabitScheduleEntity schedule = repository.getScheduleForDate(habit.id, epochDay);
+            if (schedule == null || HabitScheduleEvaluator.isScheduled(schedule, epochDay)) {
+                scheduledHabits.add(habit);
+            }
+        }
+        return calculate(scheduledHabits, logs, date);
     }
 
     @NonNull
@@ -69,15 +86,21 @@ public class DailyCompletionCalculator {
         }
 
         Set<String> completedHabitIds = new HashSet<>();
+        Set<String> lapseHabitIds = new HashSet<>();
         for (HabitLogEntity log : logsForDate) {
             if ("completed".equals(log.status)) {
                 completedHabitIds.add(log.habitId);
             }
+            if ("relapsed".equals(log.status)) lapseHabitIds.add(log.habitId);
         }
 
         int completedCount = 0;
         for (HabitEntity habit : habits) {
-            if (!habit.isArchived && completedHabitIds.contains(habit.id)) {
+            boolean complete = "avoid".equals(habit.trackingMode)
+                    ? date.toEpochDay() >= habit.startDateEpochDay && date.isBefore(LocalDate.now(clock))
+                        && !lapseHabitIds.contains(habit.id)
+                    : completedHabitIds.contains(habit.id);
+            if (!habit.isArchived && complete) {
                 completedCount++;
             }
         }
