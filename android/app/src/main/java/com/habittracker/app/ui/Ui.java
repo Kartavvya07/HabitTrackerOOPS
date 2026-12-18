@@ -275,6 +275,7 @@ public final class Ui {
             if (current) glyph.setBackground(shape(selected(), 16));
             item.addView(glyph, new LinearLayout.LayoutParams(dp(64), dp(32)));
             var label = text(labels[i], 12);
+            label.setGravity(Gravity.CENTER);
             label.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
             if (current) label.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
             label.setPadding(0, dp(4), 0, 0);
