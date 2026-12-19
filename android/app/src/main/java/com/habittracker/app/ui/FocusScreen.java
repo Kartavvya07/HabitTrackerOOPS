@@ -14,7 +14,9 @@ import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.SoundEffectConstants;
+import android.widget.Button;
 import android.widget.CheckBox;
+import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.FrameLayout;
 import android.widget.TextView;
@@ -59,67 +61,58 @@ public final class FocusScreen {
             app.open(session::show);
         });
         start.setMinimumHeight(ui.dp(54));
-        var dial = new FrameLayout(app);
-        int screenWidth = app.getResources().getConfiguration().screenWidthDp;
-        int diameter = ui.dp(Math.min(310, Math.max(200, screenWidth - 36)));
-        var dialLayout = new LinearLayout.LayoutParams(diameter, diameter);
-        dialLayout.gravity = Gravity.CENTER_HORIZONTAL;
-        page.addView(dial, dialLayout);
-        var dialCenter = ui.column();
-        dialCenter.setGravity(Gravity.CENTER);
-        var name = ui.heading(MODE, 14);
+        var name = ui.heading(MODE, 18);
+        name.setGravity(Gravity.CENTER);
         name.setTextColor(ui.accent());
-        dialCenter.addView(name);
+        page.addView(name);
         var clock = ui.textButton(clock(minutes * 60L), () -> editLength("Focus length", minutes,
                 value -> { minutes = value; app.render(); }));
         clock.setContentDescription("Focus length, " + minutes + " minutes");
-        clock.setTextSize(52);
         clock.setLetterSpacing(-.035f);
         clock.setTypeface(Typeface.create("sans-serif-black", Typeface.NORMAL));
         clock.setTextColor(ui.ink());
-        clock.setFontFeatureSettings("tnum");
-        dialCenter.addView(clock);
-        dialCenter.addView(ui.textButton("Break · " + rest + " min",
-                () -> editLength("Break length", rest, value -> { rest = value; app.render(); })));
+        clock.setPadding(0, 0, 0, 0);
+        var dial = new ClockFace(clock, 52, true);
+        var dialLayout = new LinearLayout.LayoutParams(-2, -2);
+        dialLayout.gravity = Gravity.CENTER_HORIZONTAL;
+        page.addView(dial, dialLayout);
         var ring = new DurationDial(value -> {
             minutes = value;
             clock.setText(clock(minutes * 60L));
             clock.setContentDescription("Focus length, " + minutes + " minutes");
             start.setText(startLabel());
         });
-        dial.addView(ring, new FrameLayout.LayoutParams(-1, -1));
-        dial.addView(dialCenter, new FrameLayout.LayoutParams((int) (diameter * .59f), -2, Gravity.CENTER));
+        dial.addView(ring, 0, new FrameLayout.LayoutParams(-1, -1));
 
-        var save = ui.textButton("Save timer", this::save);
-        var saveParams = new LinearLayout.LayoutParams(-2, -2);
-        saveParams.gravity = Gravity.CENTER_HORIZONTAL;
-        page.addView(save, saveParams);
+        var setupActions = ui.buttonGroup();
+        setupActions.addView(ui.textButton("Break · " + rest + " min",
+                () -> editLength("Break length", rest, value -> { rest = value; app.render(); })));
+        setupActions.addView(ui.textButton("Save timer", this::save));
+        page.addView(setupActions);
         ui.gap(page, 8);
         var target = ui.tile(Icon.TIMER_OUTLINED, "What are you focusing on?", label,
                 Icon.UNFOLD_MORE, this::chooseLabel);
         target.setBackground(ui.ripple(ui.surface(), 18));
         page.addView(target);
         ui.gap(page, 8);
-        var options = ui.row();
-        options.setGravity(Gravity.CENTER);
+        var options = ui.buttonGroup();
         page.addView(options);
         var longDescription = ui.detail(Math.max(15, rest * 3) + " min after every fourth round");
         longDescription.setGravity(Gravity.CENTER);
+        longDescription.setPadding(0, ui.dp(8), 0, 0);
         longDescription.setVisibility(longRest ? View.VISIBLE : View.GONE);
-        chip(options, "Long break", longRest, checked -> {
+        options.addView(chip("Long break", longRest, checked -> {
             longRest = checked;
             longDescription.setVisibility(checked ? View.VISIBLE : View.GONE);
-        });
-        chip(options, "Auto-start", autoNext, checked -> autoNext = checked);
+        }));
+        options.addView(chip("Auto-start", autoNext, checked -> autoNext = checked));
         page.addView(longDescription);
-        var full = ui.row();
-        full.setGravity(Gravity.CENTER);
-        chip(full, "Only count full rounds", fullOnly, checked -> fullOnly = checked);
-        page.addView(full);
+        ui.gap(page, 8);
+        page.addView(chip("Only count full rounds", fullOnly, checked -> fullOnly = checked));
         ui.footer(start);
     }
 
-    private void chip(LinearLayout row, String label, boolean selected, java.util.function.Consumer<Boolean> change) {
+    private Button chip(String label, boolean selected, java.util.function.Consumer<Boolean> change) {
         var chip = ui.button(label, () -> {});
         chip.setSelected(selected);
         ui.styleButton(chip, selected ? ui.selected() : ui.surface(), selected ? ui.onSelected() : ui.ink(), 20);
@@ -129,9 +122,45 @@ public final class FocusScreen {
             ui.styleButton(chip, checked ? ui.selected() : ui.surface(), checked ? ui.onSelected() : ui.ink(), 20);
             change.accept(checked);
         });
-        var params = new LinearLayout.LayoutParams(-2, -2);
-        params.setMargins(ui.dp(4), ui.dp(4), ui.dp(4), 0);
-        row.addView(chip, params);
+        return chip;
+    }
+
+    private final class ClockFace extends FrameLayout {
+        private final TextView digits;
+        private final int maxTextSp;
+        private final boolean circular;
+        private final String maxDuration = clock(180 * 60L);
+
+        ClockFace(TextView digits, int maxTextSp, boolean circular) {
+            super(app);
+            this.digits = digits;
+            this.maxTextSp = maxTextSp;
+            this.circular = circular;
+            digits.setSingleLine(true);
+            digits.setGravity(Gravity.CENTER);
+            digits.setFontFeatureSettings("tnum");
+            addView(digits, new FrameLayout.LayoutParams(-1, -2, Gravity.CENTER));
+        }
+
+        @Override protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+            int width = MeasureSpec.getSize(widthMeasureSpec);
+            int inset = 0;
+            if (circular) {
+                int screenHeight = getResources().getConfiguration().screenHeightDp;
+                // Leave room for the setup controls and the fixed start button below the dial.
+                int diameter = Math.min(width, ui.dp(Math.max(176, Math.min(310, screenHeight - 500))));
+                width = diameter;
+                inset = Math.min(ui.dp(44), diameter / 5);
+                var params = (FrameLayout.LayoutParams) digits.getLayoutParams();
+                params.leftMargin = inset;
+                params.rightMargin = inset;
+                widthMeasureSpec = MeasureSpec.makeMeasureSpec(diameter, MeasureSpec.EXACTLY);
+                heightMeasureSpec = widthMeasureSpec;
+            }
+            // Reserve enough space for three-digit minute values throughout the countdown.
+            ui.fitText(digits, maxTextSp, maxDuration, width - 2 * inset);
+            super.onMeasure(widthMeasureSpec, heightMeasureSpec);
+        }
     }
 
     private final class DurationDial extends View {
@@ -211,8 +240,9 @@ public final class FocusScreen {
 
     private void editLength(String title, int original, IntConsumer callback) {
         var input = ui.edit("Minutes", "" + original, InputType.TYPE_CLASS_NUMBER);
+        input.setGravity(Gravity.CENTER);
         input.selectAll();
-        var dialog = new AlertDialog.Builder(app).setTitle(title).setView(input)
+        var dialog = new AlertDialog.Builder(app).setTitle(title).setView(dialogField(input))
                 .setNegativeButton("Cancel", null).setPositiveButton("Set", null).show();
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(view -> {
             try {
@@ -222,6 +252,13 @@ public final class FocusScreen {
                 callback.accept(value);
             } catch (IllegalArgumentException ignored) { }
         });
+    }
+
+    private View dialogField(EditText field) {
+        var container = ui.column();
+        container.setPadding(ui.dp(20), ui.dp(8), ui.dp(20), 0);
+        container.addView(field, new LinearLayout.LayoutParams(-1, -2));
+        return container;
     }
 
     private void chooseLabel() {
@@ -249,7 +286,8 @@ public final class FocusScreen {
     }
 
     private void library(String title) {
-        var page = ui.page(title);
+        var page = ui.centeredPage(title);
+        ui.bodyWidth(480, 16);
         if ("Saved timers".equals(title)) {
             app.run(() -> app.db.focusDao().presets(), presets -> {
                 if (!ui.isCurrent(page)) return;
@@ -261,8 +299,8 @@ public final class FocusScreen {
                     card.addView(ui.heading(MODE + " · " + preset.minutes + " min", 19));
                     card.addView(ui.detail(preset.rest + " min break" + (preset.longRest != 0 ? " · Long break" : "") +
                             (preset.autoNext != 0 ? " · Auto" : "") + (preset.fullOnly != 0 ? " · Full rounds" : "")));
-                    var controls = ui.row();
-                    ui.weight(controls, ui.button("Use timer", () -> {
+                    var controls = ui.buttonGroup();
+                    controls.addView(ui.button("Use timer", () -> {
                         minutes = (int) preset.minutes;
                         rest = (int) preset.rest;
                         longRest = preset.longRest != 0;
@@ -270,10 +308,11 @@ public final class FocusScreen {
                         fullOnly = preset.fullOnly != 0;
                         app.back();
                     }));
-                    ui.weight(controls, ui.button("Delete timer", () -> app.run(() -> {
+                    controls.addView(ui.button("Delete timer", () -> app.run(() -> {
                         app.db.focusDao().remove(preset.id);
                         return null;
                     }, ignored -> { if (ui.isCurrent(page)) app.render(); })));
+                    ui.gap(card, 8);
                     card.addView(controls);
                 }
                 if (!hasPreset) page.addView(ui.detail("Save a timer to reuse it here."));
@@ -319,33 +358,31 @@ public final class FocusScreen {
         private long length = focusMinutes * 60L;
         private long elapsed, start = SystemClock.elapsedRealtime();
         private TextView clockView, phase;
-        private android.widget.Button toggle;
+        private Button toggle;
 
         void show() {
-            var page = ui.page("Focus session");
+            var page = ui.centeredPage("Focus session");
+            ui.bodyWidth(480, 16);
             app.onBack(this::stop);
             ui.photoBackground(ui.dark() ? R.drawable.focus : R.drawable.focus_day,
                     ui.dark() ? 0x6412131a : 0x42faf8f2);
-            ui.gap(page, 48);
+            ui.gap(page, 16);
             var timer = ui.column();
             timer.setPadding(ui.dp(16), ui.dp(14), ui.dp(16), ui.dp(14));
             timer.setBackground(ui.shape(ui.dark() ? 0xc21b1c26 : 0xe0faf8f2, 24));
             page.addView(timer);
-            ui.gap(page, 14);
+            ui.gap(page, 16);
             phase = ui.heading("", 20);
+            phase.setGravity(Gravity.CENTER);
             timer.addView(phase);
+            var subject = ui.detail(sessionLabel);
+            subject.setGravity(Gravity.CENTER);
+            timer.addView(subject);
             clockView = ui.heading("", 62);
             clockView.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
-            clockView.setFontFeatureSettings("tnum");
-            clockView.setGravity(Gravity.CENTER);
-            timer.addView(clockView);
-            timer.addView(ui.button("+1 min", () -> { length += 60; run(); }));
-            var actions = ui.row();
-            ui.weight(actions, ui.button("Restart round", () -> {
-                elapsed = 0;
-                length = initial();
-                begin();
-            }));
+            timer.addView(new ClockFace(clockView, 62, false));
+            ui.gap(timer, 8);
+            var actions = ui.buttonGroup();
             toggle = ui.primary("Pause", () -> {
                 updateTime();
                 if (start != 0) {
@@ -354,13 +391,23 @@ public final class FocusScreen {
                     run();
                 } else begin();
             });
-            ui.weight(actions, toggle);
-            ui.weight(actions, ui.button("Stop", this::stop));
+            actions.addView(toggle);
+            actions.addView(ui.button("Stop", this::stop));
             timer.addView(actions);
+            ui.gap(timer, 8);
+            var adjustments = ui.buttonGroup();
+            adjustments.addView(ui.button("Restart round", () -> {
+                elapsed = 0;
+                length = initial();
+                begin();
+            }));
+            adjustments.addView(ui.button("+1 min", () -> { length += 60; run(); }));
+            timer.addView(adjustments);
             var checklist = ui.card(page);
             for (var task : tasks.entrySet()) {
                 var box = new CheckBox(app);
                 box.setText(task.getKey());
+                box.setMinHeight(ui.dp(48));
                 box.setChecked(task.getValue());
                 box.setButtonTintList(ColorStateList.valueOf(ui.accent()));
                 box.setOnCheckedChangeListener((button, checked) -> tasks.put(task.getKey(), checked));
@@ -368,7 +415,7 @@ public final class FocusScreen {
             }
             checklist.addView(ui.button("+ List subtask", () -> {
                 var value = ui.edit("Subtask", "", InputType.TYPE_CLASS_TEXT);
-                new AlertDialog.Builder(app).setTitle("Add subtask").setView(value)
+                new AlertDialog.Builder(app).setTitle("Add subtask").setView(dialogField(value))
                         .setNegativeButton("Cancel", null).setPositiveButton("Add", (dialog, which) -> {
                             var task = value.getText().toString().trim();
                             if (!task.isEmpty()) { tasks.put(task, false); app.render(); }
@@ -418,7 +465,7 @@ public final class FocusScreen {
             if (stopped) return;
             updateTime();
             String name = onBreak ? "Break" : "Focus";
-            phase.setText(name + "  ·  Round " + round + "  ·  " + sessionLabel);
+            phase.setText(name + "  ·  Round " + round);
             clockView.setText(clock(Math.max(0, length - elapsedNow())));
             toggle.setText(start != 0 ? "Pause" : waiting ? "Start " + name.toLowerCase(Locale.ROOT) : "Resume");
             if (start != 0) handler.postDelayed(this, 250);

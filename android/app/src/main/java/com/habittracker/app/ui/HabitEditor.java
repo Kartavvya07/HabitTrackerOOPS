@@ -3,7 +3,6 @@ package com.habittracker.app.ui;
 import android.app.TimePickerDialog;
 import android.provider.Settings;
 import android.text.InputType;
-import android.text.Layout;
 import android.view.Gravity;
 import android.view.View;
 import android.text.Editable;
@@ -122,8 +121,11 @@ public final class HabitEditor {
             page.addView(ui.detail(prompts[step]));
             ui.gap(page, 16);
             attach(page, new LinearLayout[]{identity, tracking, reminder}[step]);
-            if (step == 2) page.addView(ui.tile(Icon.CHECK_CIRCLE_OUTLINE, title.getText().toString(),
-                    "Ready to add to your habits", null, null));
+            if (step == 2) {
+                ui.gap(page, 16);
+                page.addView(ui.tile(Icon.CHECK_CIRCLE_OUTLINE, title.getText().toString(),
+                        "Ready to add to your habits", null, null));
+            }
             ui.footer(ui.peachButton(step == 2 ? "Save Habit" : "Continue", this::advance));
             if (step > 0) app.onBack(() -> { step--; app.render(); });
         } else {
@@ -132,9 +134,9 @@ public final class HabitEditor {
             attach(page, reminder);
             ui.action(existing.isArchived ? Icon.UNARCHIVE_OUTLINED : Icon.ARCHIVE_OUTLINED,
                     existing.isArchived ? "Restore habit" : "Archive habit", this::archive);
-            var controls = ui.row();
-            ui.weight(controls, ui.textButton("Cancel", app::back));
-            ui.weight(controls, ui.primary("Update Habit", this::advance));
+            var controls = ui.buttonGroup();
+            controls.addView(ui.textButton("Cancel", app::back));
+            controls.addView(ui.primary("Update Habit", this::advance));
             ui.gap(page, 16);
             page.addView(controls);
         }
@@ -233,8 +235,8 @@ public final class HabitEditor {
         appearance.run();
 
         tracking = ui.column();
-        var modes = new TrackingChoices();
-        var types = new TrackingChoices();
+        var modes = ui.buttonGroup();
+        var types = ui.buttonGroup();
         tracking.addView(modes);
         var hint = ui.detail("");
         hint.setPadding(0, ui.dp(8), 0, ui.dp(12));
@@ -244,7 +246,7 @@ public final class HabitEditor {
         Button[] typeChoices = new Button[TYPES.length];
         var custom = ui.column();
         tracking.addView(custom);
-        addTrackingControl(custom, ui.button("Choose a measurement preset", this::preset));
+        addSpacedControl(custom, ui.button("Choose a measurement preset", this::preset));
         unit = ui.field(custom, "Unit", existing == null ? "" : existing.customUnit, WORDS);
         goal = ui.toggle("Set a daily target", existing == null || existing.hasDailyGoal);
         custom.addView(goal);
@@ -330,37 +332,7 @@ public final class HabitEditor {
         }
     }
 
-    private final class TrackingChoices extends LinearLayout {
-        TrackingChoices() {
-            super(app);
-        }
-
-        @Override protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
-            int gap = ui.dp(8);
-            int minButtonWidth = 0;
-            for (int i = 0; i < getChildCount(); i++) {
-                var button = (Button) getChildAt(i);
-                int textWidth = (int) Math.ceil(Layout.getDesiredWidth(button.getText(), button.getPaint()));
-                minButtonWidth = Math.max(minButtonWidth,
-                        textWidth + button.getCompoundPaddingLeft() + button.getCompoundPaddingRight());
-            }
-            int needed = minButtonWidth * getChildCount() + gap * (getChildCount() - 1);
-            boolean stacked = needed > MeasureSpec.getSize(widthMeasureSpec);
-            setOrientation(stacked ? VERTICAL : HORIZONTAL);
-            for (int i = 0; i < getChildCount(); i++) {
-                var params = (LinearLayout.LayoutParams) getChildAt(i).getLayoutParams();
-                params.width = stacked ? LayoutParams.MATCH_PARENT : 0;
-                params.height = stacked ? LayoutParams.WRAP_CONTENT : LayoutParams.MATCH_PARENT;
-                params.weight = stacked ? 0 : 1;
-                params.setMarginStart(!stacked && i > 0 ? gap : 0);
-                params.resolveLayoutDirection(getLayoutDirection());
-                params.topMargin = stacked && i > 0 ? gap : 0;
-            }
-            super.onMeasure(widthMeasureSpec, heightMeasureSpec);
-        }
-    }
-
-    private void addTrackingControl(LinearLayout group, View control) {
+    private void addSpacedControl(LinearLayout group, View control) {
         var params = new LinearLayout.LayoutParams(-1, -2);
         params.topMargin = ui.dp(8);
         group.addView(control, params);
@@ -386,9 +358,9 @@ public final class HabitEditor {
 
     private void scheduleControls(LinearLayout group, HabitScheduleEntity original) {
         var schedule = ui.button("Schedule", () -> {});
-        addTrackingControl(group, schedule);
+        addSpacedControl(group, schedule);
         var days = ui.button("Choose weekdays", () -> {});
-        addTrackingControl(group, days);
+        addSpacedControl(group, days);
         var targetGroup = ui.column();
         group.addView(targetGroup);
         periodTarget = ui.field(targetGroup, "Completions per period", original == null ? "1" : "" + original.targetCount, NUMBER);
@@ -396,7 +368,7 @@ public final class HabitEditor {
         group.addView(intervalGroup);
         interval = ui.field(intervalGroup, "Days between occurrences", original == null ? "1" : "" + original.intervalDays, NUMBER);
         var starts = ui.button("Schedule starts · " + Ui.dateLabel(effective), () -> {});
-        addTrackingControl(group, starts);
+        addSpacedControl(group, starts);
         starts.setOnClickListener(view -> ui.date(effective, LocalDate.of(2000, 1, 1), LocalDate.now().plusDays(3650),
                 date -> { effective = date; starts.setText("Schedule starts · " + Ui.dateLabel(date)); }));
         Runnable update = () -> {
@@ -424,6 +396,7 @@ public final class HabitEditor {
 
     private void reminderControls() {
         enabled = ui.toggle("Enable reminder", existing != null && existing.isReminderEnabled);
+        enabled.setSwitchPadding(ui.dp(12));
         reminder.addView(enabled);
         var options = ui.column();
         reminder.addView(options);
@@ -432,19 +405,20 @@ public final class HabitEditor {
             time = LocalTime.of(hour, minute);
             timeButton.setText(time.format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)));
         }, time.getHour(), time.getMinute(), android.text.format.DateFormat.is24HourFormat(app)).show());
-        options.addView(timeButton);
+        addSpacedControl(options, timeButton);
         alarm = ui.toggle("Ring like an alarm", existing != null && existing.alarmEnabled);
-        options.addView(alarm);
+        alarm.setSwitchPadding(ui.dp(12));
+        addSpacedControl(options, alarm);
         var audio = ui.column();
         options.addView(audio);
         var soundButton = ui.button("Alarm sound · " + app.soundName(sound), () -> {});
-        audio.addView(soundButton);
+        addSpacedControl(audio, soundButton);
         soundButton.setOnClickListener(view -> app.pickSound(sound, value -> {
             sound = value;
             soundButton.setText("Alarm sound · " + app.soundName(sound));
         }));
         if (android.os.Build.VERSION.SDK_INT >= 31) {
-            audio.addView(ui.button("Exact alarm settings", () -> {
+            addSpacedControl(audio, ui.button("Exact alarm settings", () -> {
                 if (app.reminders.canScheduleExactAlarms()) ui.toast("Exact alarms are enabled");
                 else app.openSystemSettings(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM);
             }));

@@ -13,6 +13,9 @@ import android.widget.ImageView;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Build;
 import android.text.InputType;
+import android.text.Layout;
+import android.text.TextPaint;
+import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.Button;
@@ -160,6 +163,53 @@ public final class Ui {
         row.addView(view, new LinearLayout.LayoutParams(0, -2, 1));
     }
 
+    void fitText(TextView view, int maxSp, CharSequence sample, int width) {
+        float preferred = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, maxSp,
+                view.getResources().getDisplayMetrics());
+        var paint = new TextPaint(view.getPaint());
+        paint.setTextSize(preferred);
+        float needed = Layout.getDesiredWidth(sample, paint);
+        int available = Math.max(1, width - view.getCompoundPaddingLeft() - view.getCompoundPaddingRight());
+        float fitted = preferred * Math.min(1, available / Math.max(1f, needed));
+        if (Math.abs(fitted - view.getTextSize()) > .1f) {
+            view.setTextSize(TypedValue.COMPLEX_UNIT_PX, fitted);
+        }
+    }
+
+    public LinearLayout buttonGroup() {
+        return new ButtonGroup();
+    }
+
+    private final class ButtonGroup extends LinearLayout {
+        ButtonGroup() {
+            super(app);
+        }
+
+        @Override protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+            int gap = dp(8);
+            int minButtonWidth = 0;
+            for (int i = 0; i < getChildCount(); i++) {
+                var button = (Button) getChildAt(i);
+                int textWidth = (int) Math.ceil(Layout.getDesiredWidth(button.getText(), button.getPaint()));
+                minButtonWidth = Math.max(minButtonWidth,
+                        textWidth + button.getCompoundPaddingLeft() + button.getCompoundPaddingRight());
+            }
+            int needed = minButtonWidth * getChildCount() + gap * (getChildCount() - 1);
+            boolean stacked = needed > MeasureSpec.getSize(widthMeasureSpec);
+            setOrientation(stacked ? VERTICAL : HORIZONTAL);
+            for (int i = 0; i < getChildCount(); i++) {
+                var params = (LinearLayout.LayoutParams) getChildAt(i).getLayoutParams();
+                params.width = stacked ? LayoutParams.MATCH_PARENT : 0;
+                params.height = stacked ? LayoutParams.WRAP_CONTENT : LayoutParams.MATCH_PARENT;
+                params.weight = stacked ? 0 : 1;
+                params.setMarginStart(!stacked && i > 0 ? gap : 0);
+                params.resolveLayoutDirection(getLayoutDirection());
+                params.topMargin = stacked && i > 0 ? gap : 0;
+            }
+            super.onMeasure(widthMeasureSpec, heightMeasureSpec);
+        }
+    }
+
     public LinearLayout page(String title) {
         return page(title, true);
     }
@@ -292,23 +342,34 @@ public final class Ui {
             int index = i;
             boolean current = i == active;
             var item = column();
-            item.setGravity(Gravity.CENTER);
+            item.setGravity(Gravity.TOP | Gravity.CENTER_HORIZONTAL);
             item.setMinimumHeight(dp(70));
+            item.setPadding(0, dp(10), 0, dp(8));
             item.setBackground(ripple(Color.TRANSPARENT, 0));
             item.setContentDescription(labels[i]);
             item.setFocusable(true);
             item.setSelected(current);
             item.setOnClickListener(view -> click.accept(index));
             var glyph = icon(current ? filled[i] : outlined[i], 24, current ? onSelected() : muted());
+            glyph.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 24);
             if (current) glyph.setBackground(shape(selected(), 16));
             item.addView(glyph, new LinearLayout.LayoutParams(dp(64), dp(32)));
-            var label = text(labels[i], 12);
+            var label = new TextView(app) {
+                @Override protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+                    fitText(this, 12, getText(), MeasureSpec.getSize(widthMeasureSpec));
+                    super.onMeasure(widthMeasureSpec, heightMeasureSpec);
+                }
+            };
+            label.setText(labels[i]);
+            label.setTextColor(ink());
+            label.setIncludeFontPadding(false);
+            label.setSingleLine(true);
             label.setGravity(Gravity.CENTER);
             label.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
             if (current) label.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
             label.setPadding(0, dp(4), 0, 0);
             item.addView(label);
-            weight(row, item);
+            row.addView(item, new LinearLayout.LayoutParams(0, -1, 1));
         }
         root.addView(row);
     }
