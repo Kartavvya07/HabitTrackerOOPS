@@ -48,11 +48,11 @@ public final class HabitActions {
     public void save(HabitEntity habit, HabitScheduleEntity schedule, boolean editing) {
         if (schedule != null) {
             if (!habit.id.equals(schedule.habitId)) {
-                throw new IllegalArgumentException("Choose a valid schedule start date");
+                throw new HabitValidationException("Choose a valid schedule start date");
             }
             if (schedule.targetCount < 1 || schedule.intervalDays < 1 ||
                     ("selected_weekdays".equals(schedule.scheduleType) && schedule.weekdaysMask == 0)) {
-                throw new IllegalArgumentException("Enter a valid schedule target, interval or weekdays");
+                throw new HabitValidationException("Enter a valid schedule target, interval or weekdays");
             }
         }
         habits.runInTransaction(() -> {
@@ -98,14 +98,14 @@ public final class HabitActions {
     public void correct(HabitEntity habit, LocalDate date, int value, String status) {
         requireEditableDate(date);
         if (value < 0 || !Set.of("completed", "inProgress", "failed", "skipped").contains(status)) {
-            throw new IllegalArgumentException("Enter valid progress for this date");
+            throw new HabitValidationException("Enter valid progress for this date");
         }
         long day = date.toEpochDay();
         habits.runInTransaction(() -> {
             var existing = habits.getLogForHabitAndDate(habit.id, day);
             var schedule = schedule(habit, date);
             if (existing == null && (schedule == null || !HabitScheduleEvaluator.isScheduled(schedule, day))) {
-                throw new IllegalArgumentException("Habit is not scheduled on this date");
+                throw new HabitValidationException("Habit is not scheduled on this date");
             }
             String id = existing == null ? habit.id + "-" + day : existing.id;
             habits.updateProgressForDate(new HabitLogEntity(id, habit.id, millis(date), status,
@@ -120,6 +120,6 @@ public final class HabitActions {
     }
 
     private static void requireEditableDate(LocalDate date) {
-        if (date.isAfter(LocalDate.now())) throw new IllegalArgumentException("Future dates cannot be edited");
+        if (date.isAfter(LocalDate.now())) throw new HabitValidationException("Future dates cannot be edited");
     }
 }

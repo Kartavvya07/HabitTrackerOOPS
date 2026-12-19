@@ -119,12 +119,13 @@ public final class MySqlSync {
                 } else if (download && !empty(remote)) {
                     restore(localHash, remote);
                 } else {
-                    message("Conflicting histories. Sync paused. Both copies are preserved.");
-                    return;
+                    throw new SyncConflictException("Conflicting histories. Sync paused. Both copies are preserved.");
                 }
             }
             prefs.edit().putString("base", remoteHash).putLong("last", System.currentTimeMillis())
                     .putString("message", "Synced with MySQL").commit();
+        } catch (SyncConflictException conflict) {
+            message(conflict.getMessage());
         } catch (Exception error) {
             message(error instanceof SecurityException ? "Pairing key rejected. Reconnect to retry."
                     : "Sync pending. Check your server connection. Changes are saved locally.");

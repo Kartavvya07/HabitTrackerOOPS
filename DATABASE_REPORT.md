@@ -1,6 +1,6 @@
 # Habit Tracker database report
 
-**Scope.** This report describes the Android Java backend and persistence implementation in the repository at the time of writing. It is intended as a developer and project overview. The app's Flutter interface calls the Android backend over a platform channel.
+**Scope.** This report describes the Android Java app, the JavaFX desktop client, and the MySQL 8 JDBC persistence implementation in the repository at the time of writing. It is intended as a developer and project overview.
 
 ## Summary
 
@@ -11,26 +11,26 @@ The app pairs one private MySQL database with a phone through a Java 21 HTTP API
 On this laptop, MySQL 8.4.8 is extracted under `%LOCALAPPDATA%\HabitTrackerServer\mysql-8.4.8-winx64`. On a fresh Windows machine, put the official MySQL ZIP distribution there and install JDK 21. From the repository root, start both processes after a restart, then use a USB debugging connection and display the pairing key privately.
 
 ```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File database/mysql/start.ps1
+java database/mysql/StartServer.java
 adb reverse tcp:8787 tcp:8787
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File database/mysql/start.ps1 -ShowKey
+java database/mysql/StartServer.java --show-key
 ```
 
 Open **Settings → MySQL sync**, keep the USB address, enter the key and choose **Connect and sync**. The app uploads existing Room data to an empty server or restores server data onto an empty phone. Repeat the reverse command after reconnecting USB. For remote use, configure a trusted HTTPS reverse proxy forwarding to the API and enter its HTTPS origin on the phone. The proxy must preserve Authorization, If-Match and ETag and support PUT. Keep MySQL private.
 
 The API synchronizes all five tables as one snapshot up to 16 MiB. It uses a transaction and checks the prior snapshot's ETag before replacing data. Run a single API process as the only writer. Changes trigger sync while the app is running. Reopening the app or tapping **Sync now** also checks for changes. An interrupted request retries while the app runs. Settings and the alarm sound files stay on the device.
 
-When both copies differ from the last shared state, or initial pairing finds two different populated copies, the app pauses and preserves both. A server emptied while the phone still has data also pauses downloads. There is no automatic conflict merge. Disconnecting forgets the pairing and baseline. Preserve both databases before manually reconciling conflicting histories. Keep the Windows credentials file private. The script protects it with Windows user credentials.
+When both copies differ from the last shared state, or initial pairing finds two different populated copies, the app pauses and preserves both. A server emptied while the phone still has data also pauses downloads. There is no automatic conflict merge. Disconnecting forgets the pairing and baseline. Preserve both databases before manually reconciling conflicting histories. Keep the credentials file private. `StartServer.java` stores credentials in `%LOCALAPPDATA%\HabitTrackerServer\credentials.properties` for new setups (existing installs that used PowerShell's `credentials.xml` should migrate those values into `credentials.properties`).
 
 ### Optional one-time SQL export
 
-The Android app currently reads and writes Room. The [MySQL schema](database/mysql/schema.sql) and [one-time converter](database/mysql/export_room.py) target a fresh MySQL 8.4 database for one installation. They preserve the five tables, including duplicate habit/day entries with distinct IDs. Android preferences and the audio files referenced by sound URIs stay on the device.
+The Android app currently reads and writes Room. The [MySQL schema](database/mysql/schema.sql) and [one-time converter](database/mysql/ExportRoom.java) target a fresh MySQL 8.4 database for one installation. They preserve the five tables, including duplicate habit/day entries with distinct IDs. Android preferences and the audio files referenced by sound URIs stay on the device.
 
 1. Obtain a consistent SQLite snapshot of `habit_tracker_room.db` using SQLite's backup facility. Copying just the main file while the app is running can omit recent changes in the write-ahead log. Keep snapshots and generated SQL outside the repository because both contain personal data.
-2. From the repository root, run the following in PowerShell with Python 3 and a new output filename. The converter checks the Room version, columns and foreign keys, then writes the schema and data together.
+2. From the repository root, run the following with JDK 21 and a new output filename (`sqlite3` is discovered from `SQLITE3`, `PATH`, or Android SDK platform-tools). The converter checks the Room version, columns and foreign keys, then writes the schema and data together.
 
    ```powershell
-   python database/mysql/export_room.py C:/private/habit_tracker_room.db C:/private/habits.sql
+   java database/mysql/ExportRoom.java C:/private/habit_tracker_room.db C:/private/habits.sql
    ```
 
 3. Create a fresh database using a MySQL account with permission to create databases and tables. The second PowerShell command uses Windows input redirection to run MySQL in batch mode.
@@ -127,7 +127,7 @@ There are deliberate or legacy compromises:
 
 ## Migrations and existing data
 
-Room has explicit migrations from versions 1 to 2, 2 to 3, 3 to 4, and 4 to 5. Version 1 to 2 adds local start-date and log-date keys, completion timestamps, and the schedule table. It derives the start day from each habit's creation timestamp, creates a schedule for each existing habit based on its old frequency, backfills log epoch days from legacy timestamps, and adds indexes. Version 2 to 3 adds normal/avoid/custom tracking fields with defaults. Version 3 to 4 adds alarm preference fields, defaulting existing habits to alarms disabled. Version 4 to 5 adds two empty focus tables without rewriting habit data. Restart the updated MySQL API with `start.ps1` to apply `upgrade_v5.sql` before syncing a v5 client.
+Room has explicit migrations from versions 1 to 2, 2 to 3, 3 to 4, and 4 to 5. Version 1 to 2 adds local start-date and log-date keys, completion timestamps, and the schedule table. It derives the start day from each habit's creation timestamp, creates a schedule for each existing habit based on its old frequency, backfills log epoch days from legacy timestamps, and adds indexes. Version 2 to 3 adds normal/avoid/custom tracking fields with defaults. Version 3 to 4 adds alarm preference fields, defaulting existing habits to alarms disabled. Version 4 to 5 adds two empty focus tables without rewriting habit data. Restart the updated MySQL API with `StartServer.java` to apply `upgrade_v5.sql` before syncing a v5 client.
 
 The Room database is configured with these migrations and schema export enabled. Existing Drift data is imported separately by `LegacyDriftImporter`, which reads the old SQLite file and copies supported records into Room once, guarded by a preference flag. The Android database version migration and the one-time Drift import are distinct processes.
 
@@ -151,7 +151,9 @@ The Room database is configured with these migrations and schema export enabled.
 - SQL query definitions: `HabitDao.java`, `HabitLogDao.java`, `HabitScheduleDao.java`
 - Repository and log persistence rules: `HabitRepository.java`
 - Progress calculation and log creation: `android/app/src/main/java/com/habittracker/app/domain/HabitProgressEvaluator.java`
-- Flutter/native bridge: `android/app/src/main/java/com/habittracker/app/bridge/HabitChannelHandler.java`
+- Native Android Java UI: `android/app/src/main/java/com/habittracker/app/ui/`
+- JavaFX desktop GUI & direct JDBC store: `desktop/src/main/java/com/habittracker/fx/`
+- Optional MySQL 8 JDBC HTTP API: `database/mysql/HabitServer.java`
 - App preferences: `android/app/src/main/java/com/habittracker/app/data/db/SettingsRepository.java`
 - Legacy Drift import: `android/app/src/main/java/com/habittracker/app/data/db/LegacyDriftImporter.java`
 - JSON backup: `android/app/src/main/java/com/habittracker/app/domain/BackupManager.java`
