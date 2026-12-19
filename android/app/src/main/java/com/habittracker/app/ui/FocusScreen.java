@@ -48,7 +48,7 @@ public final class FocusScreen {
 
     public void show() {
         var page = ui.page("Focus");
-        ui.bodyWidth(page, 480, 16);
+        ui.bodyWidth(480, 16);
         ui.themeAction();
         ui.action(Icon.BOOKMARKS_OUTLINED, "Saved timers", () -> app.open(() -> library("Saved timers")));
         ui.action(Icon.BAR_CHART_ROUNDED, "Statistics", () -> app.open(() -> library("Statistics")));
@@ -116,7 +116,7 @@ public final class FocusScreen {
         full.setGravity(Gravity.CENTER);
         chip(full, "Only count full rounds", fullOnly, checked -> fullOnly = checked);
         page.addView(full);
-        ui.footer(start, 480);
+        ui.footer(start);
     }
 
     private void chip(LinearLayout row, String label, boolean selected, java.util.function.Consumer<Boolean> change) {

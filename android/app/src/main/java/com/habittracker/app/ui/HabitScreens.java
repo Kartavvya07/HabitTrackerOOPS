@@ -106,8 +106,8 @@ public final class HabitScreens {
         create.setContentDescription("Create Habit");
         create.setPadding(ui.dp(18), 0, ui.dp(22), 0);
         ui.styleButton(create, ui.peach(), ui.peachInk(), 16);
+        create.setVisibility(View.GONE);
         ui.floatingAction(create);
-        page.setPadding(page.getPaddingLeft(), page.getPaddingTop(), page.getPaddingRight(), ui.dp(88));
         Runnable refresh = () -> {
             LocalDate selected = selectedDate();
             app.run(() -> app.db.runInTransaction(() -> load(selected)), rows -> {
@@ -115,13 +115,18 @@ public final class HabitScreens {
                 list.removeAllViews();
                 showUndo(undoArea);
                 calendar.setVisibility(rows.isEmpty() ? View.GONE : View.VISIBLE);
+                create.setVisibility(rows.isEmpty() ? View.GONE : View.VISIBLE);
+                page.setPadding(page.getPaddingLeft(), page.getPaddingTop(), page.getPaddingRight(),
+                        ui.dp(rows.isEmpty() ? 18 : 88));
                 if (rows.isEmpty()) {
                     list.setGravity(Gravity.CENTER);
                     var symbol = ui.icon(Icon.ASSIGNMENT_OUTLINED, 64, ui.accent());
                     symbol.setBackground(ui.shape(ui.selected(), 56));
                     list.addView(symbol, new LinearLayout.LayoutParams(ui.dp(112), ui.dp(112)));
                     ui.gap(list, 22);
-                    list.addView(ui.heading("No habits yet", 28));
+                    var title = ui.heading("No habits yet", 28);
+                    title.setGravity(Gravity.CENTER);
+                    list.addView(title);
                     var message = ui.detail("Start building your routines today by creating your first habit.");
                     message.setGravity(Gravity.CENTER);
                     message.setPadding(ui.dp(24), ui.dp(8), ui.dp(24), ui.dp(28));
@@ -135,6 +140,7 @@ public final class HabitScreens {
             }, error -> {
                 if (!ui.isCurrent(list)) return;
                 list.removeAllViews();
+                create.setVisibility(View.VISIBLE);
                 list.addView(ui.button("Could not load habits. Retry", app::render));
                 app.report(error);
             });
@@ -527,7 +533,7 @@ public final class HabitScreens {
 
         void show() {
             var page = ui.page(habit.title);
-            ui.bodyWidth(page, 600, 16);
+            ui.bodyWidth(600, 16);
             app.onBack(() -> {
                 undo = null;
                 app.back();
@@ -655,7 +661,7 @@ public final class HabitScreens {
     }
 
     public void archived() {
-        var page = ui.page("Archived Habits");
+        var page = ui.centeredPage("Archived Habits");
         Runnable refresh = () -> app.run(app.habits::getArchivedHabits, habits -> {
             if (!ui.isCurrent(page)) return;
             page.removeAllViews();

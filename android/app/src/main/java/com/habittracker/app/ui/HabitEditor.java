@@ -3,6 +3,7 @@ package com.habittracker.app.ui;
 import android.app.TimePickerDialog;
 import android.provider.Settings;
 import android.text.InputType;
+import android.text.Layout;
 import android.view.Gravity;
 import android.view.View;
 import android.text.Editable;
@@ -10,6 +11,7 @@ import android.text.TextWatcher;
 import android.view.ViewGroup;
 import android.widget.Button;
 import android.widget.EditText;
+import android.widget.GridLayout;
 import android.widget.LinearLayout;
 import android.widget.Switch;
 
@@ -67,8 +69,8 @@ public final class HabitEditor {
     }
 
     public void show() {
-        var page = ui.page(existing == null ? "Create New Habit" : "Edit Habit");
-        ui.bodyWidth(page, 560, 20);
+        var page = ui.centeredPage(existing == null ? "Create New Habit" : "Edit Habit");
+        ui.bodyWidth(560, 20);
         if (!loaded && existing != null) {
             page.addView(ui.detail("Loading habit…"));
             if (!loading) {
@@ -100,21 +102,21 @@ public final class HabitEditor {
             String[] prompts = {"Choose a name you’ll recognize at a glance.",
                     "Choose what to log and when this habit repeats.", "Set an optional reminder for this habit."};
             var progress = ui.row();
+            progress.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
             for (int i = 0; i < stages.length; i++) {
-                var stage = ui.column();
-                if (i != stages.length - 1) stage.setPadding(0, 0, ui.dp(8), 0);
                 var line = new View(app);
                 line.setBackground(ui.shape(i < step ? 0xff37786f
                         : i == step ? 0xffe8ac72 : ui.faintOutline(), 3));
-                stage.addView(line, new LinearLayout.LayoutParams(-1, ui.dp(4)));
-                ui.gap(stage, 6);
-                var name = i == step ? ui.heading(stages[i], 12) : ui.detail(stages[i]);
-                name.setPadding(0, 0, 0, 0);
-                name.setTextSize(12);
-                stage.addView(name);
-                ui.weight(progress, stage);
+                var placement = new LinearLayout.LayoutParams(0, ui.dp(4), 1);
+                if (i < stages.length - 1) placement.setMarginEnd(ui.dp(8));
+                progress.addView(line, placement);
             }
             page.addView(progress);
+            ui.gap(page, 6);
+            var stage = ui.heading(stages[step], 12);
+            stage.setPadding(0, 0, 0, 0);
+            stage.setContentDescription("Step " + (step + 1) + " of " + stages.length + ": " + stages[step]);
+            page.addView(stage);
             ui.gap(page, 20);
             page.addView(ui.heading(headings[step], 28));
             page.addView(ui.detail(prompts[step]));
@@ -122,7 +124,7 @@ public final class HabitEditor {
             attach(page, new LinearLayout[]{identity, tracking, reminder}[step]);
             if (step == 2) page.addView(ui.tile(Icon.CHECK_CIRCLE_OUTLINE, title.getText().toString(),
                     "Ready to add to your habits", null, null));
-            ui.footer(ui.peachButton(step == 2 ? "Save Habit" : "Continue", this::advance), 560);
+            ui.footer(ui.peachButton(step == 2 ? "Save Habit" : "Continue", this::advance));
             if (step > 0) app.onBack(() -> { step--; app.render(); });
         } else {
             attach(page, identity);
@@ -204,46 +206,35 @@ public final class HabitEditor {
                 colorButtons[i].setSelected(checked);
             }
         };
-        int available = Math.min(560, app.getResources().getConfiguration().screenWidthDp) - 40;
-        int columns = Math.max(1, available / 56);
-        LinearLayout optionsRow = null;
+        var iconOptions = new AppearanceGrid();
+        identity.addView(iconOptions);
         for (int i = 0; i < ICONS.length; i++) {
-            if (i % columns == 0) {
-                optionsRow = ui.row();
-                identity.addView(optionsRow);
-            }
             int index = i;
             var action = ui.iconButton(MATERIAL_ICONS[i], ICON_LABELS[i] + " icon", () -> {
                 icon = ICONS[index];
                 appearance.run();
             });
             iconButtons[i] = action;
-            var params = new LinearLayout.LayoutParams(ui.dp(48), ui.dp(48));
-            params.setMargins(0, ui.dp(4), ui.dp(8), ui.dp(4));
-            optionsRow.addView(action, params);
+            iconOptions.addOption(action);
         }
         ui.gap(identity, 8);
         identity.addView(ui.heading("Color", 14));
+        var colorOptions = new AppearanceGrid();
+        identity.addView(colorOptions);
         for (int i = 0; i < COLORS.length; i++) {
-            if (i % columns == 0) {
-                optionsRow = ui.row();
-                identity.addView(optionsRow);
-            }
             int index = i;
             var action = ui.iconButton(Icon.CHECK, COLORS[i] + " color", () -> {
                 color = COLORS[index];
                 appearance.run();
             });
             colorButtons[i] = action;
-            var params = new LinearLayout.LayoutParams(ui.dp(48), ui.dp(48));
-            params.setMargins(0, ui.dp(4), ui.dp(8), ui.dp(4));
-            optionsRow.addView(action, params);
+            colorOptions.addOption(action);
         }
         appearance.run();
 
         tracking = ui.column();
-        var modes = ui.row();
-        var types = ui.row();
+        var modes = new TrackingChoices();
+        var types = new TrackingChoices();
         tracking.addView(modes);
         var hint = ui.detail("");
         hint.setPadding(0, ui.dp(8), 0, ui.dp(12));
@@ -253,7 +244,7 @@ public final class HabitEditor {
         Button[] typeChoices = new Button[TYPES.length];
         var custom = ui.column();
         tracking.addView(custom);
-        custom.addView(ui.button("Choose a measurement preset", this::preset));
+        addTrackingControl(custom, ui.button("Choose a measurement preset", this::preset));
         unit = ui.field(custom, "Unit", existing == null ? "" : existing.customUnit, WORDS);
         goal = ui.toggle("Set a daily target", existing == null || existing.hasDailyGoal);
         custom.addView(goal);
@@ -297,22 +288,86 @@ public final class HabitEditor {
                 options.run();
             });
             typeChoices[i] = ui.button(typeLabels[i], () -> { type = TYPES[index]; options.run(); });
-            addChoice(modes, modeChoices[i]);
-            addChoice(types, typeChoices[i]);
+            modes.addView(modeChoices[i]);
+            types.addView(typeChoices[i]);
         }
         options.run();
         reminder = ui.column();
         reminderControls();
     }
 
-    private void addChoice(LinearLayout group, Button button) {
-        var params = new LinearLayout.LayoutParams(0, -2, 1);
-        params.setMargins(0, 0, ui.dp(4), 0);
-        group.addView(button, params);
+    private final class AppearanceGrid extends GridLayout {
+        private int columns;
+
+        AppearanceGrid() {
+            super(app);
+            setOrientation(HORIZONTAL);
+        }
+
+        void addOption(Button button) {
+            var params = new GridLayout.LayoutParams();
+            params.width = ui.dp(48);
+            params.height = ui.dp(48);
+            params.setMargins(ui.dp(4), ui.dp(4), ui.dp(4), ui.dp(4));
+            addView(button, params);
+        }
+
+        @Override protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+            int cellWidth = ui.dp(48) + 2 * ui.dp(4);
+            int fittingColumns = Math.max(1, MeasureSpec.getSize(widthMeasureSpec) / cellWidth);
+            if (columns != fittingColumns) {
+                // Discard positions assigned by GridLayout at the previous width.
+                for (int i = 0; i < getChildCount(); i++) {
+                    var params = (GridLayout.LayoutParams) getChildAt(i).getLayoutParams();
+                    params.rowSpec = spec(UNDEFINED);
+                    params.columnSpec = spec(UNDEFINED);
+                }
+                setColumnCount(UNDEFINED);
+                setColumnCount(fittingColumns);
+                columns = fittingColumns;
+            }
+            super.onMeasure(widthMeasureSpec, heightMeasureSpec);
+        }
+    }
+
+    private final class TrackingChoices extends LinearLayout {
+        TrackingChoices() {
+            super(app);
+        }
+
+        @Override protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+            int gap = ui.dp(8);
+            int minButtonWidth = 0;
+            for (int i = 0; i < getChildCount(); i++) {
+                var button = (Button) getChildAt(i);
+                int textWidth = (int) Math.ceil(Layout.getDesiredWidth(button.getText(), button.getPaint()));
+                minButtonWidth = Math.max(minButtonWidth,
+                        textWidth + button.getCompoundPaddingLeft() + button.getCompoundPaddingRight());
+            }
+            int needed = minButtonWidth * getChildCount() + gap * (getChildCount() - 1);
+            boolean stacked = needed > MeasureSpec.getSize(widthMeasureSpec);
+            setOrientation(stacked ? VERTICAL : HORIZONTAL);
+            for (int i = 0; i < getChildCount(); i++) {
+                var params = (LinearLayout.LayoutParams) getChildAt(i).getLayoutParams();
+                params.width = stacked ? LayoutParams.MATCH_PARENT : 0;
+                params.height = stacked ? LayoutParams.WRAP_CONTENT : LayoutParams.MATCH_PARENT;
+                params.weight = stacked ? 0 : 1;
+                params.setMarginStart(!stacked && i > 0 ? gap : 0);
+                params.resolveLayoutDirection(getLayoutDirection());
+                params.topMargin = stacked && i > 0 ? gap : 0;
+            }
+            super.onMeasure(widthMeasureSpec, heightMeasureSpec);
+        }
+    }
+
+    private void addTrackingControl(LinearLayout group, View control) {
+        var params = new LinearLayout.LayoutParams(-1, -2);
+        params.topMargin = ui.dp(8);
+        group.addView(control, params);
     }
 
     private void updateChoice(Button button, boolean active) {
-        ui.styleButton(button, active ? ui.selected() : ui.surface(), active ? ui.onSelected() : ui.ink(), 11);
+        ui.styleButton(button, active ? ui.selected() : ui.surface(), active ? ui.onSelected() : ui.ink(), 12);
         button.setSelected(active);
     }
 
@@ -331,9 +386,9 @@ public final class HabitEditor {
 
     private void scheduleControls(LinearLayout group, HabitScheduleEntity original) {
         var schedule = ui.button("Schedule", () -> {});
-        group.addView(schedule);
+        addTrackingControl(group, schedule);
         var days = ui.button("Choose weekdays", () -> {});
-        group.addView(days);
+        addTrackingControl(group, days);
         var targetGroup = ui.column();
         group.addView(targetGroup);
         periodTarget = ui.field(targetGroup, "Completions per period", original == null ? "1" : "" + original.targetCount, NUMBER);
@@ -341,7 +396,7 @@ public final class HabitEditor {
         group.addView(intervalGroup);
         interval = ui.field(intervalGroup, "Days between occurrences", original == null ? "1" : "" + original.intervalDays, NUMBER);
         var starts = ui.button("Schedule starts · " + Ui.dateLabel(effective), () -> {});
-        group.addView(starts);
+        addTrackingControl(group, starts);
         starts.setOnClickListener(view -> ui.date(effective, LocalDate.of(2000, 1, 1), LocalDate.now().plusDays(3650),
                 date -> { effective = date; starts.setText("Schedule starts · " + Ui.dateLabel(date)); }));
         Runnable update = () -> {

@@ -36,6 +36,7 @@ public final class Ui {
     private LinearLayout root;
     private LinearLayout bar;
     private FrameLayout content;
+    private PageBody body;
     private Typeface icons;
 
     public Ui(MainActivity app) { this.app = app; }
@@ -115,17 +116,32 @@ public final class Ui {
         return button;
     }
 
-    public void bodyWidth(LinearLayout body, int maxWidth, int gutter) {
-        boolean needsListener = body.getTag() == null;
-        body.setTag(new int[]{maxWidth, gutter});
-        if (!needsListener) return;
-        body.addOnLayoutChangeListener((view, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> {
-            int[] limits = (int[]) view.getTag();
-            int horizontal = Math.max(dp(limits[1]), (right - left - dp(limits[0])) / 2 + dp(limits[1]));
-            if (body.getPaddingLeft() != horizontal) {
-                body.setPadding(horizontal, body.getPaddingTop(), horizontal, body.getPaddingBottom());
+    public void bodyWidth(int maxWidth, int gutter) {
+        body.maxWidth = maxWidth;
+        body.gutter = gutter;
+        body.requestLayout();
+    }
+
+    private final class PageBody extends LinearLayout {
+        private int maxWidth;
+        private int gutter;
+
+        PageBody(int maxWidth, int gutter) {
+            super(app);
+            this.maxWidth = maxWidth;
+            this.gutter = gutter;
+            setOrientation(VERTICAL);
+        }
+
+        @Override protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+            // Apply the gutters before the children are measured so they fit on the first frame.
+            int excess = Math.max(0, MeasureSpec.getSize(widthMeasureSpec) - dp(maxWidth));
+            int horizontal = dp(gutter) + excess / 2;
+            if (getPaddingLeft() != horizontal) {
+                setPadding(horizontal, getPaddingTop(), horizontal, getPaddingBottom());
             }
-        });
+            super.onMeasure(widthMeasureSpec, heightMeasureSpec);
+        }
     }
 
     public LinearLayout column() {
@@ -149,6 +165,14 @@ public final class Ui {
     }
 
     LinearLayout page(String title, boolean showBar) {
+        return page(title, showBar, false);
+    }
+
+    public LinearLayout centeredPage(String title) {
+        return page(title, true, true);
+    }
+
+    private LinearLayout page(String title, boolean showBar, boolean centerTitle) {
         root = column();
         root.setBackgroundColor(background());
         root.setOnApplyWindowInsetsListener((view, insets) -> {
@@ -174,22 +198,34 @@ public final class Ui {
         root.requestApplyInsets();
 
         bar = row();
-        bar.setPadding(dp(app.isHome() ? 16 : 4), 0, dp(4), 0);
+        bar.setMinimumHeight(dp(56));
+        bar.setPaddingRelative(dp(app.isHome() ? 16 : 4), 0, dp(4), 0);
         if (!app.isHome()) bar.addView(iconButton(Icon.ARROW_BACK, "Back", app::onBackPressed));
         var heading = heading(title, 22);
-        heading.setMaxLines(1);
         heading.setEllipsize(TextUtils.TruncateAt.END);
         androidx.core.view.ViewCompat.setAccessibilityHeading(heading, true);
-        weight(bar, heading);
-        if (showBar) root.addView(bar, new LinearLayout.LayoutParams(-1, dp(56)));
+        if (centerTitle) {
+            var toolbar = new FrameLayout(app);
+            heading.setGravity(Gravity.CENTER);
+            heading.setMaxLines(2);
+            var titleLayout = new FrameLayout.LayoutParams(-1, -2, Gravity.CENTER);
+            titleLayout.setMargins(dp(52), 0, dp(52), 0);
+            toolbar.addView(heading, titleLayout);
+            weight(bar, new android.widget.Space(app));
+            toolbar.addView(bar, new FrameLayout.LayoutParams(-1, -2, Gravity.CENTER_VERTICAL));
+            root.addView(toolbar, new LinearLayout.LayoutParams(-1, -2));
+        } else {
+            heading.setMaxLines(1);
+            weight(bar, heading);
+            if (showBar) root.addView(bar, new LinearLayout.LayoutParams(-1, -2));
+        }
 
         var scroll = new ScrollView(app);
         scroll.setFillViewport(true);
-        scroll.setVerticalScrollBarEnabled(false);
-        var body = column();
-        body.setPadding(dp(16), dp(8), dp(16), dp(18));
-        bodyWidth(body, 720, 16);
-        scroll.addView(body);
+        scroll.setVerticalScrollBarEnabled(true);
+        body = new PageBody(720, 16);
+        body.setPadding(0, dp(8), 0, dp(18));
+        scroll.addView(body, new FrameLayout.LayoutParams(-1, -2));
         content = new FrameLayout(app);
         content.addView(scroll, new FrameLayout.LayoutParams(-1, -1));
         root.addView(content, new LinearLayout.LayoutParams(-1, 0, 1));
@@ -221,19 +257,11 @@ public final class Ui {
                 app.getWindow().getDecorView().getSystemUiVisibility() | View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR);
     }
 
-    public void footer(View action, int maxWidth) {
-        var row = new FrameLayout(app);
-        row.setPadding(dp(16), dp(8), dp(16), dp(12));
-        var params = new FrameLayout.LayoutParams(-1, -2, Gravity.CENTER_HORIZONTAL);
-        row.addView(action, params);
-        row.addOnLayoutChangeListener((view, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> {
-            int width = Math.min(dp(maxWidth), right - left - dp(32));
-            if (width > 0 && params.width != width) {
-                params.width = width;
-                action.setLayoutParams(params);
-            }
-        });
-        root.addView(row);
+    public void footer(View action) {
+        var footer = new PageBody(body.maxWidth, body.gutter);
+        footer.setPadding(0, dp(8), 0, dp(12));
+        footer.addView(action, new LinearLayout.LayoutParams(-1, -2));
+        root.addView(footer);
     }
 
     public void floatingAction(Button button) {

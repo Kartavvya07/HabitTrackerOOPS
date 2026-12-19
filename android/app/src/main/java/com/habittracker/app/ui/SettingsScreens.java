@@ -28,7 +28,7 @@ public final class SettingsScreens {
     public void profile() {
         var page = ui.page("Your profile");
         ui.themeAction();
-        ui.bodyWidth(page, 600, 16);
+        ui.bodyWidth(600, 16);
         String name = app.settings.getProfileName();
         var avatar = name.isEmpty() ? ui.icon(Icon.PERSON_OUTLINE, 42, ui.onSelected())
                 : ui.text(name.substring(0, name.offsetByCodePoints(0, 1))
@@ -142,7 +142,7 @@ public final class SettingsScreens {
 
     public void welcome(boolean second) {
         var page = ui.page("Welcome", false);
-        ui.bodyWidth(page, 560, 20);
+        ui.bodyWidth(560, 20);
         ui.screenColor(0xfffff6eb);
         app.onBack(() -> appFinishWelcome(false));
         var skip = ui.textButton("Skip", () -> appFinishWelcome(false));
@@ -185,7 +185,7 @@ public final class SettingsScreens {
             page.addView(review);
         }
         ui.footer(ui.peachButton(second ? "Create a habit" : "Continue",
-                () -> { if (second) appFinishWelcome(true); else welcome(true); }), 560);
+                () -> { if (second) appFinishWelcome(true); else welcome(true); }));
     }
 
     private void appFinishWelcome(boolean create) {
