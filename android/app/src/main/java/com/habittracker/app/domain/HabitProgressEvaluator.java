@@ -15,7 +15,6 @@ import java.util.List;
 
 /**
  * Pure Java evaluator and persistence coordinator for logging habit progress.
- * Matches Dart's LogHabitProgressUseCase.
  */
 public class HabitProgressEvaluator {
 

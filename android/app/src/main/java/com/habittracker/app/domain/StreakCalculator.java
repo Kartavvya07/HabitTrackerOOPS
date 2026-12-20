@@ -21,7 +21,7 @@ import java.util.Map;
 
 /**
  * Pure Java streak, best streak, and completion-rate calculator.
- * Matches Dart's CalculateStreakUseCase behavior using injected java.time.Clock.
+ * Pure Java streak calculator using an injected java.time.Clock.
  */
 public class StreakCalculator {
 
@@ -316,7 +316,7 @@ public class StreakCalculator {
     }
 
     private boolean isScheduledDay(@NonNull HabitEntity habit, @NonNull LocalDate date) {
-        // Matches Dart's CalculateStreakUseCase._isScheduledDay (daily/weekly/monthly all return true)
+        // Default daily/weekly/monthly frequency evaluation
         switch (habit.frequency) {
             case "daily":
             case "weekly":

@@ -1,6 +1,6 @@
 package com.habittracker.app.ui;
 
-/** Material icon code points shared with the original Flutter screens. */
+/** Material icon code points used by the native Java screens. */
 enum Icon {
     ARROW_BACK(0xe092),
     CHEVRON_LEFT(0xe15e),

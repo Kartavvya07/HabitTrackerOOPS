@@ -92,16 +92,16 @@ Each recorded focus interval has a UUID, mode, label, elapsed seconds and end ti
 
 ## Settings outside SQLite
 
-`SettingsRepository` stores app-wide values in the private `habit_tracker_settings` SharedPreferences file. Current keys include vacation-mode state, whether legacy import ran, and whether the onboarding introduction was completed. Flutter may have other plugin-managed preferences; those are outside the Room schema.
+`SettingsRepository` stores app-wide values in the private `habit_tracker_settings` SharedPreferences file. Current keys include vacation-mode state, dark/light theme, profile name, whether legacy import ran, and whether the onboarding introduction was completed.
 
 ## How progress is logged
 
-1. The Flutter layer calls the `com.habittracker.app/backend` MethodChannel, commonly with `logProgress`, `updateProgressForDate`, or `saveHabitLog`.
-2. `HabitChannelHandler` validates arguments and delegates progress calculations to `HabitProgressEvaluator` or explicit-date editing to the repository.
+1. The native Java UI calls `HabitActions` (or `HabitProgressEvaluator` directly for progress updates) on a background executor thread.
+2. `HabitActions` validates the selected date, schedule, and progress arguments (throwing `HabitValidationException` on invalid input) and delegates calculations to `HabitProgressEvaluator` or explicit-date editing to `HabitRepository`.
 3. `HabitProgressEvaluator` resolves the selected local date, loads that habit's existing log for that day, calculates the new value and status, then saves an upsert. For numeric/custom habits, progress can be set to a value or changed by a delta. Boolean completion defaults to the configured target.
 4. The repository keeps the existing log ID when updating a day through the evaluator. Date-based editing uses the same habit/day lookup and creates an ID when there is no existing row. Clearing an entry deletes the row for that habit and local day.
 5. Saving a log on today's local date sets `completed_at_millis` when appropriate. Entries for earlier dates leave it null. Changing an existing log preserves its completion timestamp for today. Historical progress has a target date, status, and value, but no recorded-at timestamp in the schema.
-6. After persistence, the backend emits a table-change event so Flutter can refresh logs, summaries, and streaks.
+6. After persistence, Room's `InvalidationTracker` notifies `MainActivity` so the UI and home-screen widgets refresh logs, summaries, and streaks automatically.
 
 Normal statuses include `completed`, `inProgress`, `failed`, and `skipped`. Avoid habits use `relapsed` to record an explicit lapse; clean days are inferred from the habit's start day and absence of a lapse record rather than stored individually.
 

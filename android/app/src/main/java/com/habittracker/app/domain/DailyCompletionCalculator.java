@@ -19,7 +19,7 @@ import java.util.Set;
 
 /**
  * Pure Java calculator for daily habit completion statistics.
- * Matches Dart's GetDailyCompletionUseCase.
+ * Pure Java daily completion stats calculator.
  */
 public class DailyCompletionCalculator {
 

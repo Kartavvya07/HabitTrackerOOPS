@@ -19,3 +19,14 @@ The APK is at `android/app/build/outputs/apk/debug/app-debug.apk`. The app suppo
 The app keeps the existing `com.habittracker.app` package, Room database, schema migrations, and settings. The one-time importer still reads older Drift installations. Settings provides JSON backup and merge, vacation mode, and optional MySQL sync. Reminders, alarm sounds, notification actions, and the four home-screen widgets use the existing Android components.
 
 The Java UI lives under `android/app/src/main/java/com/habittracker/app/ui/`. The optional MySQL service and its SQL schema live in `database/mysql/`.
+
+## JavaFX Desktop App (MySQL 8 JDBC)
+
+A matching desktop GUI built with Java 21, JavaFX 21, and direct MySQL 8 JDBC lives under `desktop/` (with an automatic offline JSON store fallback when MySQL is not running).
+
+```powershell
+.\android\gradlew.bat -p desktop test
+.\android\gradlew.bat -p desktop run
+```
+
+The Java CLI helper tools converted from earlier PowerShell/Python scripts live under `tools/github/` and `database/mysql/` (`StartServer.java`, `ExportRoom.java`).
